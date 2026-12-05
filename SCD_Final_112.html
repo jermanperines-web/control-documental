@@ -5147,7 +5147,9 @@ function nivelVEP(vep){
       '<br><span style="color:#64748b">' + escapar(recortar(c && c.comentarioGeneral, 220)) + '</span>' +
       '</div></div>' +
       (sinCritica ? '<p style="font-size:13px;color:#92400e">No se pudo contactar al auditor. ' +
-        'El documento paso las validaciones automaticas, pero no la revision de calidad.</p>' : dims) +
+        'El documento paso las validaciones automaticas, pero no la revision de calidad.</p>' +
+        (registro.error ? '<p style="font-size:11px;color:#94a3b8;margin-top:4px">Detalle tecnico: ' +
+          escapar(recortar(registro.error, 300)) + '</p>' : '') : dims) +
       (defectos ? '<div style="max-height:30vh;overflow:auto;margin-top:14px">' + defectos + '</div>' : '') +
       (hayPropuestas ? '<p style="font-size:12px;font-weight:700;margin-top:14px">Correcciones propuestas (revisa antes de aplicar):</p>' +
         '<div style="max-height:30vh;overflow:auto">' + propuestasHtml + '</div>' : '') +
