@@ -1770,6 +1770,7 @@ window.generarPTSIA = async function(){
       normativaEspecifica: resultado2.normativaEspecifica||[],
       procedimiento: resultado2.procedimiento||[],
       peligros: peligrosPuesto,
+      peligrosMiper: filas.filter(function(f){return !puestoSel||f.puesto===puestoSel;}),
       eppEspecifico: resultado2.eppEspecifico||[],
       emergenciaEspecifica: resultado2.emergenciaEspecifica||[]
     };
@@ -2220,6 +2221,7 @@ function ptsGenerarDocumento(datos){
 window.descargarPTSWord=async function(){
   const d=window._ptsData; if(!d){alert('No hay datos del PTS.');return;}
   if(!window.docx||!PTS_Document){alert('No se pudo cargar la libreria de Word (revisa tu conexion a internet) e intenta de nuevo.');return;}
+  preflight('PTS',d,async function(){
   try{
     const doc=ptsGenerarDocumento(d);
     const blob=await PTS_Packer.toBlob(doc);
@@ -2229,11 +2231,14 @@ window.descargarPTSWord=async function(){
     document.body.appendChild(a);a.click();document.body.removeChild(a);
     URL.revokeObjectURL(url);
   }catch(e){ console.error(e); alert('Error al generar el Word: '+e.message); }
+  });
 }
 
 window.descargarPTSPDF=function(){
   const d=window._ptsData; if(!d){alert('No hay datos del PTS.');return;}
+  preflight('PTS',d,function(){
   try{ ptsGenerarPDF(d); }catch(e){ console.error(e); alert('Error al generar el PDF: '+e.message); }
+  });
 }
 
 function ptsGenerarPDF(datos){
@@ -2606,6 +2611,7 @@ window.generarIRLIA = async function(){
       amenazasAntropicas: resultadoIRL.amenazasAntropicas||[],
       procedimientoGRD: resultadoIRL.procedimientoGRD||[],
       peligros: peligrosPuesto,
+      peligrosMiper: filas.filter(function(f){return f.puesto===puestoSel;}),
       trabajador: trabajador?{nombre:trabajador.nombre,rut:trabajador.rut,condicion:'nuevo',trabajadorId:trabajador.id}:{nombre:'',rut:'',condicion:''}
     };
     mostrarIRL();
@@ -2877,6 +2883,7 @@ function irlGenerarDocumento(datos){
 window.descargarIRLWord=async function(){
   const d=window._irlData; if(!d){alert('No hay datos de la IRL.');return;}
   if(!window.docx||!IRL_Document){alert('No se pudo cargar la libreria de Word (revisa tu conexion a internet) e intenta de nuevo.');return;}
+  preflight('IRL',d,async function(){
   try{
     const doc=irlGenerarDocumento(d);
     const blob=await IRL_Packer.toBlob(doc);
@@ -2886,10 +2893,13 @@ window.descargarIRLWord=async function(){
     document.body.appendChild(a);a.click();document.body.removeChild(a);
     URL.revokeObjectURL(url);
   }catch(e){ console.error(e); alert('Error al generar el Word: '+e.message); }
+  });
 }
 window.descargarIRLPDF=function(){
   const d=window._irlData; if(!d){alert('No hay datos de la IRL.');return;}
+  preflight('IRL',d,function(){
   try{ irlGenerarPDF(d); }catch(e){ console.error(e); alert('Error al generar el PDF: '+e.message); }
+  });
 }
 function irlGenerarPDF(datos){
   const {jsPDF}=window.jspdf;
@@ -3573,36 +3583,10 @@ const CATALOGO_ISP_COMPLETO = {
 
 function corregirGEMA(gema, familia, tarea){
   if(!gema) return 'Falta identificar Peligro (GEMA)';
-  // Si no trae prefijo GEMA valido, marcar para revision sin adivinar
-  const m = /^([GEMA])-(.*)$/i.exec(gema);
-  if(!m) return 'Revisar clasificacion: ' + gema;
-  const letra = m[1].toUpperCase();
-  const desc = m[2];
-  // La IA a veces pone un prefijo con formato valido pero que NO corresponde al
-  // origen real del peligro (ej: "M-Exposicion a temperaturas extremas" deberia
-  // ser "A", porque el clima es Ambiente, no Materiales; "M-Violencia de terceros"
-  // deberia ser "G", porque es un factor humano/organizacional, no un material).
-  // origenGEMA() detecta esos casos por palabras clave del texto del peligro y
-  // corrige la letra para que quede coherente en todo el documento.
-  const letraCorrecta = origenGEMA(desc);
-  return (letraCorrecta || letra) + '-' + desc;
-}
-
-// Determina el origen GEMA correcto a partir del texto del peligro (sin el prefijo),
-// para detectar y corregir clasificaciones de la IA que son validas en formato pero
-// incorrectas en contenido. Devuelve null si no hay una senal clara por palabra clave,
-// en cuyo caso se respeta la letra que puso la IA.
-function origenGEMA(desc){
-  const d = String(desc||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
-  // A - Ambiente: condiciones climaticas/fisicas del entorno de trabajo
-  if(/temperatura|calor extremo|frio extremo|radiacion solar|radiacion ultravioleta|\buv\b|clima|intemperie|iluminacion|piso resbal|piso mojado|desnivel|rampa|incendio en (la )?instalac/.test(d)) return 'A';
-  // G - Gente/Organizacion: conductas de terceros, factores psicosociales, capacitacion
-  if(/violencia|acoso|agresion fisica|estres|capacitacion|conflicto|carga mental|carga emocional|doble presencia|turno rotativo/.test(d)) return 'G';
-  // E - Equipos/herramientas/maquinaria/vehiculos
-  if(/vehiculo|herramienta|instalacion electrica|maquinaria|equipo defectuoso|vehiculos sin sistema/.test(d)) return 'E';
-  // M - Materiales/sustancias/insumos que la persona manipula directamente
-  if(/quimic|\bcloro\b|combustible|\bspray\b|sustancia|\bcemento\b|\bpolvo\b|solvente/.test(d)) return 'M';
-  return null;
+  // Si ya empieza correctamente con G- E- M- A- se mantiene
+  if(/^[GEMA]-/i.test(gema)) return gema;
+  // Si la IA no puso el prefijo, marcar para revision sin adivinar
+  return 'Revisar clasificacion: ' + gema;
 }
 
 function getCatalogoRiesgo(codigo){
@@ -3646,6 +3630,820 @@ function nivelVEP(vep){
   if(vep===8)return{n:'Importante',c:'#ea580c',bg:'#FFC000',fg:'#000000',x:'FFFFC000',xf:'FF000000'};
   return{n:'Intolerable',c:'#dc2626',bg:'#F44336',fg:'#FFFFFF',x:'FFF44336',xf:'FFFFFFFF'};
 }
+
+/* ============================================================
+   VALIDADOR DETERMINISTA — Sistema de Control Documental (SCD)
+   Fase 1 del plan de calidad · Sin IA · Sin costo · < 50 ms
+
+   QUÉ HACE
+   Revisa un documento generado (MIPER, PTS o IRL) contra las reglas
+   del dominio antes de que se exporte o se guarde. Devuelve un informe
+   con severidad, puntaje y estado del semáforo.
+
+   CÓMO SE PEGA
+   Dentro del MISMO <script type="module"> del index.html, antes de
+   `init();`. Necesita acceso a CATALOGO_ISP_COMPLETO y a window._BIBLIO_MAP,
+   que ya existen en el archivo.
+
+   USO
+     const r = validarDocumento('MIPER', { filas: window._miperFilas,
+                                           puestos: window._miperPuestos });
+     const r = validarDocumento('PTS',   window._ptsData);
+     const r = validarDocumento('IRL',   window._irlData);
+
+   Integración con un clic (bloquea exportar si hay defectos graves):
+     preflight('PTS', window._ptsData, () => { ...tu exportacion... });
+
+   ESTADOS
+     listo      → verde   (score >= 80, sin errores altos ni críticos)
+     revisar    → ámbar   (hay errores altos, o score < 80)
+     bloqueado  → rojo    (hay errores críticos, o score < 55)
+   ============================================================ */
+
+(function () {
+  'use strict';
+
+  // ---------- Configuración ----------
+
+  const PESO = { critica: 25, alta: 10, media: 4, baja: 1 };
+
+  const FAMILIAS = ['seguridad', 'higienico', 'musculo esqueletico', 'psicosocial'];
+
+  const PL_VALIDOS = ['1', '2', '3', '4', '5'];
+
+  // Frases que no describen un control: son relleno. Un PTS se juzga por si
+  // un trabajador puede ejecutarlo mañana, no por si "suena" a seguridad.
+  const FRASES_VACIAS = [
+    'epp adecuado', 'epp correspondiente', 'equipo de proteccion adecuado',
+    'equipos de proteccion adecuados', 'elementos de proteccion adecuados',
+    'capacitar al personal', 'capacitacion al personal', 'personal capacitado',
+    'personal idoneo', 'extremar precauciones', 'tomar las precauciones',
+    'tomar precauciones', 'seguir el protocolo', 'seguir los protocolos',
+    'medidas de seguridad correspondientes', 'las medidas necesarias',
+    'las medidas pertinentes', 'estar atento', 'tener cuidado', 'uso correcto de',
+    'de forma segura', 'con precaucion', 'verificar las condiciones'
+  ];
+
+  // EPP que ya vienen fijos en la plantilla: si aparecen como "especificos",
+  // es duplicacion, no aporte.
+  const EPP_BASE = ['casco', 'calzado', 'chaleco', 'guantes', 'antiparras', 'lentes'];
+
+  const NORMAS_FIJAS = [
+    /16\.?744/, /\b44\s*[\/\-]?\s*20(24|25)/, /\b594/, /\b109/,
+    /184/, /21\.?643/, /3\.?705/
+  ];
+
+  // ---------- Utilidades ----------
+
+  function norm(s) {
+    return String(s == null ? '' : s)
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function vacio(s) {
+    return !String(s == null ? '' : s).trim();
+  }
+
+  function nivelDe(vep) {
+    if (vep <= 2) return 'Tolerable';
+    if (vep === 4) return 'Moderado';
+    if (vep === 8) return 'Importante';
+    return 'Intolerable';
+  }
+
+  function frasesGenericas(texto) {
+    const t = ' ' + norm(texto) + ' ';
+    const encontradas = [];
+    FRASES_VACIAS.forEach(function (fr) {
+      if (t.indexOf(' ' + fr + ' ') >= 0 || t.indexOf(' ' + fr) >= 0) {
+        encontradas.push(fr);
+      }
+    });
+    return encontradas;
+  }
+
+  // Clave de comparación de un peligro. Acepta tanto una fila cruda de la MIPER
+  // (que trae el campo `gema`) como un peligro ya mapeado de PTS/IRL (campo `peligro`).
+  // Normaliza y quita el prefijo G-/E-/M-/A- para que "E-Soldadora sin guarda" y
+  // "A-Soldadora sin guarda" se consideren el mismo peligro.
+  function clavePeligro(f) {
+    const txt = String((f && (f.gema || f.peligro)) || '');
+    return norm(txt).replace(/^[gema]\s+/, '').trim();
+  }
+
+  function crear(tipo) {
+    return { tipo: tipo, errores: [], score: 100, estado: 'listo', ok: true };
+  }
+
+  function add(r, sev, codigo, mensaje, ref) {
+    r.errores.push({
+      sev: sev,
+      codigo: codigo,
+      mensaje: mensaje,
+      ref: ref || ''
+    });
+  }
+
+  function cerrar(r) {
+    let descuento = 0;
+    r.errores.forEach(function (e) { descuento += (PESO[e.sev] || 0); });
+    r.score = Math.max(0, Math.min(100, 100 - descuento));
+
+    const n = function (s) {
+      return r.errores.filter(function (e) { return e.sev === s; }).length;
+    };
+    r.resumen = { critica: n('critica'), alta: n('alta'), media: n('media'), baja: n('baja') };
+
+    if (r.resumen.critica > 0 || r.score < 55) r.estado = 'bloqueado';
+    else if (r.resumen.alta > 0 || r.score < 80) r.estado = 'revisar';
+    else r.estado = 'listo';
+
+    r.ok = r.estado === 'listo';
+
+    // Ordenar: primero lo grave
+    const orden = { critica: 0, alta: 1, media: 2, baja: 3 };
+    r.errores.sort(function (a, b) { return orden[a.sev] - orden[b.sev]; });
+
+    return r;
+  }
+
+  function catalogo() {
+    try {
+      return typeof CATALOGO_ISP_COMPLETO !== 'undefined' ? CATALOGO_ISP_COMPLETO : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function biblioteca() {
+    return window._BIBLIO_MAP || {};
+  }
+
+  // ---------- MIPER ----------
+
+  function validarMIPER(entrada) {
+    const r = crear('MIPER');
+    const filas = (entrada && entrada.filas) || [];
+    const puestos = (entrada && entrada.puestos) || [];
+    const CAT = catalogo();
+    const BIB = biblioteca();
+
+    if (!filas.length) {
+      add(r, 'critica', 'MIPER_VACIA', 'La matriz no tiene ninguna fila.');
+      return cerrar(r);
+    }
+
+    const puestosNorm = {};
+    puestos.forEach(function (p) {
+      if (p && p.nombre) puestosNorm[norm(p.nombre)] = true;
+    });
+
+    const vistas = {};
+    const porTarea = {};
+
+    filas.forEach(function (f, i) {
+      const ref = 'Fila ' + (i + 1) +
+        (f.puesto ? ' · ' + f.puesto : '') +
+        (f.tarea ? ' · ' + f.tarea : '');
+
+      // 1. Código ISP
+      const codigo = String(f.codigoISP || '').trim();
+      if (!codigo) {
+        add(r, 'alta', 'ISP_VACIO', 'La fila no tiene código ISP.', ref);
+      } else if (codigo !== 'N' && !CAT[codigo]) {
+        add(r, 'alta', 'ISP_INVALIDO',
+          'El código ISP "' + codigo + '" no existe en el catálogo.', ref);
+      }
+
+      // 2. Prefijo GEMA
+      const gema = String(f.gema || '').trim();
+      if (!/^[GEMA]-/.test(gema)) {
+        add(r, 'alta', 'GEMA_SIN_PREFIJO',
+          'El peligro no comienza con G-, E-, M- o A-: "' + gema.substring(0, 60) + '".', ref);
+      }
+
+      // 3. Escala probabilidad / consecuencia
+      const p = Number(f.probabilidad);
+      const c = Number(f.consecuencia);
+      const pOk = (p === 1 || p === 2 || p === 4);
+      const cOk = (c === 1 || c === 2 || c === 4);
+
+      if (!pOk) add(r, 'alta', 'P_INVALIDA',
+        'Probabilidad debe ser 1, 2 o 4 (valor recibido: ' + f.probabilidad + ').', ref);
+      if (!cOk) add(r, 'alta', 'C_INVALIDA',
+        'Consecuencia debe ser 1, 2 o 4 (valor recibido: ' + f.consecuencia + ').', ref);
+
+      // 4. Coherencia aritmética
+      if (pOk && cOk) {
+        const vep = p * c;
+        if (Number(f.vep) !== vep) {
+          add(r, 'media', 'VEP_INCOHERENTE',
+            'VEP declarado ' + f.vep + ' no coincide con P×C = ' + vep + '.', ref);
+        }
+        if (f.nivelRiesgo && nivelDe(vep) !== f.nivelRiesgo) {
+          add(r, 'media', 'NIVEL_INCOHERENTE',
+            'Nivel "' + f.nivelRiesgo + '" no corresponde a VEP ' + vep +
+            ' (debería ser "' + nivelDe(vep) + '").', ref);
+        }
+      }
+
+      // 5. Familia
+      if (vacio(f.familia)) {
+        add(r, 'alta', 'FAMILIA_VACIA', 'La fila no tiene familia de riesgo.', ref);
+      } else if (FAMILIAS.indexOf(norm(f.familia)) < 0) {
+        add(r, 'media', 'FAMILIA_INVALIDA',
+          'Familia "' + f.familia + '" no está entre las cuatro del catálogo ISP.', ref);
+      }
+
+      // 6. Contenido mínimo
+      if (vacio(f.tarea)) add(r, 'alta', 'TAREA_VACIA', 'La fila no tiene tarea.', ref);
+      if (vacio(f.puesto)) add(r, 'alta', 'PUESTO_VACIO', 'La fila no tiene puesto.', ref);
+      if (vacio(f.riesgoEspecifico)) add(r, 'alta', 'RIESGO_VACIO', 'La fila no tiene riesgo específico.', ref);
+      if (vacio(f.medidasControl)) {
+        add(r, 'alta', 'MEDIDA_VACIA', 'La fila no tiene medida de control.', ref);
+      } else {
+        frasesGenericas(f.medidasControl).forEach(function (fr) {
+          add(r, 'media', 'FRASE_VACIA',
+            'Medida de control genérica: "' + fr + '". Se debe especificar qué, cómo y con qué.', ref);
+        });
+      }
+
+      // 7. Rutinaria
+      if (f.rutinaria && ['Rutinaria', 'No Rutinaria'].indexOf(f.rutinaria) < 0) {
+        add(r, 'baja', 'RUTINARIA_INVALIDA',
+          'Valor de rutinaria no reconocido: "' + f.rutinaria + '".', ref);
+      }
+
+      // 8. Requisito legal
+      const ids = Array.isArray(f.requisitoLegalIds)
+        ? f.requisitoLegalIds
+        : null;
+
+      if (ids && ids.length) {
+        ids.forEach(function (id) {
+          const a = BIB[id];
+          if (!a) {
+            add(r, 'alta', 'CITA_INEXISTENTE',
+              'El artículo "' + id + '" no existe en la biblioteca legal.', ref);
+            return;
+          }
+          const riesgos = Array.isArray(a.riesgos) ? a.riesgos : [];
+          if (riesgos.length && riesgos.indexOf('*') < 0 && riesgos.indexOf(codigo) < 0) {
+            add(r, 'media', 'CITA_NO_APLICA',
+              'El artículo "' + id + '" no cubre el riesgo ' + codigo + '.', ref);
+          }
+          if (!a.verificado) {
+            add(r, 'baja', 'CITA_NO_VERIFICADA',
+              'El artículo "' + id + '" está marcado como sin verificar.', ref);
+          }
+        });
+      } else if (/por definir/i.test(String(f.requisitoLegal || ''))) {
+        add(r, 'media', 'CITA_SIN_RESOLVER',
+          'El requisito legal quedó como "Por definir": el agente citó un ID que no existe.', ref);
+      } else if (vacio(f.requisitoLegal)) {
+        add(r, 'media', 'CITA_VACIA', 'La fila no tiene requisito legal.', ref);
+      }
+
+      // 9. Jerarquía de control
+      if (f.prelacion) {
+        const pl = String(f.prelacion).trim().charAt(0);
+        if (PL_VALIDOS.indexOf(pl) < 0) {
+          add(r, 'baja', 'PRELACION_INVALIDA',
+            'La prelación "' + f.prelacion + '" no usa la escala 1–5.', ref);
+        }
+      }
+
+      // 10. Personas especialmente sensibles
+      const tieneMce = !vacio(f.mce);
+      const tieneReeval = !vacio(f.pr2) || !vacio(f.co2) || !vacio(f.ve2);
+
+      if (tieneMce !== tieneReeval) {
+        add(r, 'media', 'SENSIBLE_INCOMPLETO',
+          'La medida especial y la reevaluación (pr2/co2/ve2) deben ir juntas.', ref);
+      } else if (tieneMce && tieneReeval) {
+        const v2 = Number(f.pr2) * Number(f.co2);
+        if (Number(f.ve2) !== v2) {
+          add(r, 'media', 'REEVAL_INCOHERENTE',
+            'VEP de reevaluación ' + f.ve2 + ' no coincide con pr2×co2 = ' + v2 + '.', ref);
+        }
+      }
+
+      // 11. Duplicados exactos
+      const clave = [norm(f.puesto), norm(f.tarea), norm(f.gema)].join('|');
+      if (vistas[clave] !== undefined) {
+        add(r, 'alta', 'DUPLICADO',
+          'Peligro repetido: misma tarea y misma fuente GEMA que la fila ' +
+          (vistas[clave] + 1) + '.', ref);
+      } else {
+        vistas[clave] = i;
+      }
+
+      // 12. Puesto declarado en el formulario
+      if (puestosNorm && Object.keys(puestosNorm).length && !puestosNorm[norm(f.puesto)]) {
+        add(r, 'alta', 'PUESTO_NO_DECLARADO',
+          'El puesto "' + f.puesto + '" no está declarado en el formulario.', ref);
+      }
+
+      // 13. Cobertura por tarea
+      const claveTarea = norm(f.puesto) + '|' + norm(f.tarea);
+      if (!porTarea[claveTarea]) {
+        porTarea[claveTarea] = { n: 0, letras: {}, puesto: f.puesto, tarea: f.tarea };
+      }
+      porTarea[claveTarea].n++;
+      const letra = (gema.match(/^([GEMA])-/) || [])[1];
+      if (letra) porTarea[claveTarea].letras[letra] = true;
+    });
+
+    // 14. Revisión por tarea
+    Object.keys(porTarea).forEach(function (k) {
+      const t = porTarea[k];
+      const ref = (t.puesto || '') + ' · ' + (t.tarea || '');
+
+      if (t.n < 8) {
+        add(r, 'media', 'POCOS_PELIGROS',
+          'La tarea tiene ' + t.n + ' peligros identificados (el mínimo definido es 8).', ref);
+      }
+      if (t.n > 25) {
+        add(r, 'baja', 'DEMASIADOS_PELIGROS',
+          'La tarea tiene ' + t.n + ' peligros (el máximo definido es 25).', ref);
+      }
+      const faltan = ['G', 'E', 'M', 'A'].filter(function (l) { return !t.letras[l]; });
+      if (faltan.length) {
+        add(r, 'baja', 'GEMA_INCOMPLETO',
+          'La tarea no cubre el factor GEMA: ' + faltan.join(', ') + '.', ref);
+      }
+    });
+
+    return cerrar(r);
+  }
+
+  // ---------- PTS ----------
+
+  function validarPTS(entrada) {
+    const r = crear('PTS');
+    const d = entrada || {};
+    const miper = Array.isArray(d.peligrosMiper) ? d.peligrosMiper : null;
+
+    if (vacio(d.actividad)) {
+      add(r, 'critica', 'PTS_SIN_ACTIVIDAD', 'El PTS no tiene actividad definida.');
+    }
+    if (vacio(d.objetivo)) {
+      add(r, 'alta', 'PTS_SIN_OBJETIVO', 'Falta la sección 1 (Objetivo).');
+    } else if (String(d.objetivo).trim().length < 40) {
+      add(r, 'media', 'PTS_OBJETIVO_CORTO',
+        'El objetivo tiene ' + String(d.objetivo).trim().length + ' caracteres (se esperan al menos 40).');
+    }
+    if (vacio(d.alcance)) {
+      add(r, 'alta', 'PTS_SIN_ALCANCE', 'Falta la sección 2 (Alcance).');
+    }
+
+    // Procedimiento
+    const proc = Array.isArray(d.procedimiento) ? d.procedimiento : [];
+    if (proc.length < 2) {
+      add(r, 'alta', 'PTS_POCAS_ETAPAS',
+        'El procedimiento tiene ' + proc.length + ' etapas (se esperan 2 a 4).');
+    } else if (proc.length > 4) {
+      add(r, 'media', 'PTS_DEMASIADAS_ETAPAS',
+        'El procedimiento tiene ' + proc.length + ' etapas (el máximo definido es 4).');
+    }
+
+    proc.forEach(function (et, i) {
+      const ref = 'Etapa 7.' + (i + 1);
+      if (!et || vacio(et.titulo)) {
+        add(r, 'alta', 'PTS_ETAPA_SIN_TITULO', 'Etapa sin título.', ref);
+      }
+      const pasos = Array.isArray(et && et.pasos) ? et.pasos : [];
+
+      if (pasos.length < 3) {
+        add(r, 'media', 'PTS_POCOS_PASOS',
+          'La etapa tiene ' + pasos.length + ' pasos (mínimo 3).', ref);
+      }
+      if (pasos.length > 6) {
+        add(r, 'baja', 'PTS_MUCHOS_PASOS',
+          'La etapa tiene ' + pasos.length + ' pasos (máximo 6).', ref);
+      }
+
+      const vistos = {};
+      pasos.forEach(function (paso, j) {
+        const refP = ref + ' · paso ' + (j + 1);
+        const txt = String(paso || '').trim();
+
+        if (txt.length < 20) {
+          add(r, 'media', 'PTS_PASO_CORTO',
+            'Paso demasiado corto para ser ejecutable: "' + txt + '".', refP);
+        }
+        if (vistos[norm(txt)]) {
+          add(r, 'alta', 'PTS_PASO_DUPLICADO',
+            'Paso repetido dentro de la misma etapa.', refP);
+        }
+        vistos[norm(txt)] = true;
+
+        frasesGenericas(txt).forEach(function (fr) {
+          add(r, 'alta', 'PTS_FRASE_VACIA',
+            'Paso genérico ("' + fr + '"): no indica cómo ejecutar la tarea.', refP);
+        });
+      });
+    });
+
+    // Peligros
+    const pel = Array.isArray(d.peligros) ? d.peligros : [];
+    if (!pel.length) {
+      add(r, 'critica', 'PTS_SIN_PELIGROS',
+        'La sección 8 no tiene peligros: el PTS no tiene base en la MIPER.');
+    }
+
+    pel.forEach(function (f, i) {
+      const ref = 'Peligro ' + (i + 1);
+      if (vacio(f && f.peligro)) add(r, 'alta', 'PTS_PELIGRO_VACIO', 'Peligro sin descripción.', ref);
+      if (vacio(f && f.riesgo)) add(r, 'media', 'PTS_RIESGO_VACIO', 'Peligro sin riesgo asociado.', ref);
+      if (vacio(f && f.medida)) add(r, 'alta', 'PTS_MEDIDA_VACIA', 'Peligro sin medida de control.', ref);
+    });
+
+    // Trazabilidad contra la MIPER
+    if (miper && miper.length) {
+      const setMiper = {};
+      miper.forEach(function (m) {
+        setMiper[clavePeligro(m)] = m;
+      });
+
+      pel.forEach(function (f, i) {
+        const k = clavePeligro(f);
+        if (k && !setMiper[k]) {
+          add(r, 'alta', 'PTS_PELIGRO_INVENTADO',
+            'El peligro "' + String(f.peligro).substring(0, 70) +
+            '" no existe en la MIPER base.', 'Peligro ' + (i + 1));
+        }
+      });
+
+      // Todo riesgo intolerable debe aparecer controlado en el PTS
+      miper.forEach(function (m) {
+        if (Number(m.vep) < 16) return;
+        const k = clavePeligro(m);
+        const cubierto = pel.some(function (p) {
+          const kp = clavePeligro(p);
+          return kp && (kp === k || (k.length > 30 && kp.indexOf(k.substring(0, 30)) >= 0));
+        });
+        if (!cubierto) {
+          add(r, 'alta', 'PTS_SIN_CONTROL_CRITICO',
+            'El riesgo intolerable (VEP ' + m.vep + ') "' +
+            String(m.gema || m.peligro || '').substring(0, 70) + '" no tiene medida en el PTS.');
+        }
+      });
+    }
+
+    // Normativa específica
+    const normas = Array.isArray(d.normativaEspecifica) ? d.normativaEspecifica : [];
+    normas.forEach(function (n, i) {
+      const t = String(n || '').trim();
+      if (!t) {
+        add(r, 'baja', 'PTS_NORMA_VACIA', 'Hay una norma específica en blanco.', 'Norma ' + (i + 1));
+        return;
+      }
+      if (!/\d/.test(t)) {
+        add(r, 'media', 'PTS_NORMA_SIN_NUMERO',
+          'La norma "' + t + '" no incluye número de ley, decreto o artículo.', 'Norma ' + (i + 1));
+      }
+      NORMAS_FIJAS.forEach(function (rx) {
+        if (rx.test(t)) {
+          add(r, 'baja', 'PTS_NORMA_DUPLICADA',
+            '"' + t + '" ya está en la lista fija del documento.', 'Norma ' + (i + 1));
+        }
+      });
+    });
+
+    // EPP
+    const epp = Array.isArray(d.eppEspecifico) ? d.eppEspecifico : [];
+    if (!epp.length) {
+      add(r, 'media', 'PTS_SIN_EPP',
+        'No se agregó EPP específico: el documento solo tendrá la lista genérica.');
+    }
+    epp.forEach(function (e, i) {
+      const n = norm(e);
+      if (n.length < 4) {
+        add(r, 'baja', 'PTS_EPP_CORTO', 'EPP demasiado escueto: "' + e + '".', 'EPP ' + (i + 1));
+      }
+      // Solo se marca duplicado si es EXACTAMENTE el EPP base. "Guantes de nitrilo"
+      // o "Casco con barbiquejo (NCh 461)" son aportes válidos, no repeticiones.
+      if (EPP_BASE.indexOf(n) >= 0) {
+        add(r, 'baja', 'PTS_EPP_DUPLICADO',
+          '"' + e + '" ya está en la lista base de EPP.', 'EPP ' + (i + 1));
+      }
+    });
+
+    // Emergencias específicas
+    const em = Array.isArray(d.emergenciaEspecifica) ? d.emergenciaEspecifica : [];
+    if (em.length > 2) {
+      add(r, 'baja', 'PTS_EMERG_EXCESO',
+        'Hay ' + em.length + ' escenarios de emergencia adicionales (máximo 2).');
+    }
+    em.forEach(function (e, i) {
+      const ref = 'Escenario 10.' + (5 + i);
+      if (vacio(e && e.titulo)) add(r, 'media', 'PTS_EMERG_SIN_TITULO', 'Escenario sin título.', ref);
+      if (!e || !Array.isArray(e.pasos) || e.pasos.length < 2) {
+        add(r, 'media', 'PTS_EMERG_SIN_PASOS', 'Escenario con menos de 2 pasos.', ref);
+      }
+    });
+
+    return cerrar(r);
+  }
+
+  // ---------- IRL ----------
+
+  function validarIRL(entrada) {
+    const r = crear('IRL');
+    const d = entrada || {};
+    const miper = Array.isArray(d.peligrosMiper) ? d.peligrosMiper : null;
+
+    if (vacio(d.actividad)) {
+      add(r, 'critica', 'IRL_SIN_ACTIVIDAD', 'La IRL no tiene actividad o puesto definido.');
+    }
+
+    const desc = Array.isArray(d.actividadDescripcion) ? d.actividadDescripcion : [];
+    if (desc.length < 3) {
+      add(r, 'media', 'IRL_DESC_CORTA',
+        'La descripción de la actividad tiene ' + desc.length + ' ítems (mínimo 3).');
+    }
+
+    const lugar = Array.isArray(d.caracteristicasLugar) ? d.caracteristicasLugar : [];
+    if (lugar.length < 3) {
+      add(r, 'media', 'IRL_LUGAR_CORTO',
+        'Las características del lugar tienen ' + lugar.length + ' ítems (mínimo 3).');
+    }
+
+    // Peligros
+    const pel = Array.isArray(d.peligros) ? d.peligros : [];
+    if (!pel.length) {
+      add(r, 'critica', 'IRL_SIN_PELIGROS', 'La sección de riesgos laborales está vacía.');
+    }
+    pel.forEach(function (f, i) {
+      if (vacio(f && f.peligro)) add(r, 'alta', 'IRL_PELIGRO_VACIO', 'Riesgo sin peligro asociado.', 'Riesgo ' + (i + 1));
+      if (vacio(f && f.medida)) add(r, 'alta', 'IRL_MEDIDA_VACIA', 'Riesgo sin medida de control.', 'Riesgo ' + (i + 1));
+    });
+
+    if (miper && miper.length) {
+      const setMiper = {};
+      miper.forEach(function (m) { setMiper[clavePeligro(m)] = true; });
+      pel.forEach(function (f, i) {
+        const k = clavePeligro(f);
+        if (k && !setMiper[k]) {
+          add(r, 'alta', 'IRL_PELIGRO_INVENTADO',
+            'El riesgo "' + String(f.peligro).substring(0, 70) + '" no existe en la MIPER del puesto.',
+            'Riesgo ' + (i + 1));
+        }
+      });
+    }
+
+    // Sustancias
+    const sus = Array.isArray(d.sustancias) ? d.sustancias : [];
+    if (d.incluirSustancias && !sus.length) {
+      add(r, 'alta', 'IRL_SUSTANCIA_FALTA',
+        'Se marcó incluir sustancias pero la lista está vacía.');
+    }
+    if (!d.incluirSustancias && sus.length) {
+      add(r, 'baja', 'IRL_SUSTANCIA_SOBRA',
+        'Hay sustancias cargadas con la sección desactivada: no se imprimirán.');
+    }
+    sus.forEach(function (s, i) {
+      if (vacio(s && s.titulo)) add(r, 'media', 'IRL_SUSTANCIA_SIN_TITULO', 'Sustancia sin nombre.', 'Sustancia ' + (i + 1));
+      if (!s || !(s.riesgos || []).length) add(r, 'media', 'IRL_SUSTANCIA_SIN_RIESGOS', 'Sustancia sin riesgos.', 'Sustancia ' + (i + 1));
+      if (!s || !(s.medidas || []).length) add(r, 'media', 'IRL_SUSTANCIA_SIN_MEDIDAS', 'Sustancia sin medidas.', 'Sustancia ' + (i + 1));
+    });
+
+    // GRD
+    const nat = Array.isArray(d.amenazasNaturales) ? d.amenazasNaturales : [];
+    const ant = Array.isArray(d.amenazasAntropicas) ? d.amenazasAntropicas : [];
+    const proc = Array.isArray(d.procedimientoGRD) ? d.procedimientoGRD : [];
+    const KARIN = /acoso|violencia|karin/i;
+
+    if (!nat.length) {
+      add(r, 'media', 'IRL_SIN_NATURALES', 'No se identificaron amenazas naturales.');
+    }
+    if (!ant.length) {
+      add(r, 'alta', 'IRL_SIN_ANTROPICAS', 'No se identificaron amenazas antrópicas.');
+    }
+    if (ant.length && !ant.some(function (t) { return KARIN.test(t); })) {
+      add(r, 'alta', 'IRL_SIN_KARIN',
+        'Falta el escenario de acoso o violencia laboral (Ley 21.643).');
+    }
+    if (!proc.length) {
+      add(r, 'alta', 'IRL_SIN_PROCEDIMIENTO', 'No hay procedimiento GRD.');
+    } else if (!proc.some(function (t) { return KARIN.test(t); })) {
+      add(r, 'alta', 'IRL_PROC_SIN_KARIN',
+        'El procedimiento GRD no indica cómo actuar ante acoso o violencia (Ley 21.643).');
+    }
+
+    // Trabajador y relator
+    const t = d.trabajador || {};
+    if (!vacio(t.nombre) && vacio(t.rut)) {
+      add(r, 'media', 'IRL_TRAB_SIN_RUT',
+        'El trabajador "' + t.nombre + '" no tiene RUT: el documento saldrá incompleto.');
+    }
+    const rel = d.relator || {};
+    if (!vacio(rel.nombre) && vacio(rel.rut)) {
+      add(r, 'baja', 'IRL_RELATOR_SIN_RUT', 'El relator no tiene RUT.');
+    }
+
+    return cerrar(r);
+  }
+
+  // ---------- Cruce entre documentos del mismo puesto ----------
+
+  function validarCruce(entrada) {
+    const r = crear('CRUCE');
+    const miper = (entrada && entrada.miper) || [];
+    const pts = (entrada && entrada.pts) || null;
+    const irl = (entrada && entrada.irl) || null;
+
+    if (miper.length && pts) {
+      const pelPts = Array.isArray(pts.peligros) ? pts.peligros : [];
+      const setPts = {};
+      pelPts.forEach(function (p) { setPts[clavePeligro(p)] = true; });
+
+      miper.forEach(function (m) {
+        const k = clavePeligro(m);
+        if (Number(m.vep) >= 16 && !setPts[k]) {
+          // ya lo reporta el PTS; aquí solo se consolida para el informe conjunto
+          add(r, 'media', 'CRUCE_MIPER_PTS',
+            'La MIPER marca "' + String(m.gema || m.peligro || '').substring(0, 60) +
+            '" como intolerable y el PTS no lo recoge.');
+        }
+      });
+    }
+
+    if (miper.length && irl) {
+      const pelIrl = Array.isArray(irl.peligros) ? irl.peligros : [];
+      const setIrl = {};
+      pelIrl.forEach(function (p) { setIrl[clavePeligro(p)] = true; });
+      miper.forEach(function (m) {
+        const k = clavePeligro(m);
+        if (!setIrl[k]) {
+          add(r, 'alta', 'CRUCE_MIPER_IRL',
+            'El riesgo "' + String(m.gema || m.peligro || '').substring(0, 60) +
+            '" está en la MIPER pero no en la IRL del mismo puesto.');
+        }
+      });
+    }
+
+    return cerrar(r);
+  }
+
+  // ---------- Interfaz pública ----------
+
+  function validarDocumento(tipo, datos) {
+    const t = String(tipo || '').toUpperCase();
+    let r;
+
+    if (t === 'MIPER') r = validarMIPER(datos);
+    else if (t === 'PTS') r = validarPTS(datos);
+    else if (t === 'IRL') r = validarIRL(datos);
+    else if (t === 'CRUCE') r = validarCruce(datos);
+    else {
+      r = crear(t);
+      add(r, 'critica', 'TIPO_DESCONOCIDO', 'Tipo de documento no soportado: ' + tipo);
+      r = cerrar(r);
+    }
+
+    try { console.table(r.errores); } catch (e) { /* noop */ }
+    return r;
+  }
+
+  // ---------- Modal de resultados + bloqueo de exportación ----------
+
+  function etiqueta(sev) {
+    return { critica: 'Crítico', alta: 'Alto', media: 'Medio', baja: 'Bajo' }[sev] || sev;
+  }
+
+  function color(sev) {
+    return { critica: '#dc2626', alta: '#ea580c', media: '#d97706', baja: '#0284c7' }[sev] || '#64748b';
+  }
+
+  function abrirModalValidacion(r, continuar) {
+    const escFn = (typeof esc === 'function') ? esc : function (s) { return String(s == null ? '' : s); };
+
+    const filas = r.errores.map(function (e) {
+      return '<div style="display:flex;gap:8px;padding:7px 0;border-bottom:1px solid #e2e8f0;font-size:12px">' +
+        '<span style="flex-shrink:0;font-weight:700;color:' + color(e.sev) + ';min-width:58px">' +
+        etiqueta(e.sev) + '</span>' +
+        '<span style="flex:1"><strong>' + escFn(e.mensaje) + '</strong>' +
+        (e.ref ? '<br><span style="color:#64748b;font-size:11px">' + escFn(e.ref) + '</span>' : '') +
+        '</span></div>';
+    }).join('');
+
+    const semaforo = r.estado === 'listo' ? '#16a34a' : (r.estado === 'revisar' ? '#d97706' : '#dc2626');
+    const titulo = r.estado === 'listo' ? '✅ Documento validado' :
+      (r.estado === 'revisar' ? '⚠️ Revisar antes de exportar' : '⛔ Documento con errores graves');
+
+    const html =
+      '<div class="modal-header"><h3>' + titulo + '</h3>' +
+      '<button class="modal-close" onclick="closeModal()">x</button></div>' +
+      '<div class="modal-body">' +
+      '<div style="display:flex;align-items:center;gap:14px;padding:14px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;margin-bottom:14px">' +
+      '<div style="width:54px;height:54px;border-radius:50%;background:' + semaforo +
+      ';color:white;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:17px">' +
+      r.score + '</div>' +
+      '<div style="font-size:12px;line-height:1.6">' +
+      '<strong>' + r.tipo + '</strong> · ' + r.errores.length + ' observación(es)<br>' +
+      'Críticos: ' + r.resumen.critica + ' · Altos: ' + r.resumen.alta +
+      ' · Medios: ' + r.resumen.media + ' · Bajos: ' + r.resumen.baja +
+      '</div></div>' +
+      (r.errores.length
+        ? '<div style="max-height:46vh;overflow:auto;padding-right:6px">' + filas + '</div>'
+        : '<p style="font-size:13px;color:#16a34a">Sin observaciones. El documento cumple todas las validaciones deterministas.</p>') +
+      '</div>' +
+      '<div class="modal-footer" style="flex-wrap:wrap;gap:8px">' +
+      '<button class="btn btn-secondary" onclick="closeModal()">Volver a corregir</button>' +
+      (r.estado === 'listo'
+        ? '<button class="btn btn-success" id="valContinuar">Continuar</button>'
+        : '<button class="btn btn-danger" id="valContinuar">Exportar igual (bajo tu responsabilidad)</button>') +
+      '</div>';
+
+    openModal(html);
+
+    const btn = document.getElementById('valContinuar');
+    if (btn) {
+      btn.onclick = function () {
+        if (r.estado !== 'listo') {
+          const msg = r.estado === 'bloqueado'
+            ? 'Hay errores CRÍTICOS. El documento puede contener citas legales inexistentes o peligros inventados.' +
+              '\n\n¿Exportar de todas formas?'
+            : 'Hay observaciones de severidad alta.\n\n¿Exportar de todas formas?';
+          if (!confirm(msg)) return;
+        }
+        closeModal();
+        continuar();
+      };
+    }
+  }
+
+  function preflight(tipo, datos, continuar) {
+    const r = validarDocumento(tipo, datos);
+    if (r.estado === 'listo') {
+      continuar();
+      return r;
+    }
+    abrirModalValidacion(r, continuar);
+    return r;
+  }
+
+  // ---------- Exportar ----------
+
+  window.VALIDADOR = {
+    validarMIPER: validarMIPER,
+    validarPTS: validarPTS,
+    validarIRL: validarIRL,
+    validarCruce: validarCruce,
+    config: { PESO: PESO, FRASES_VACIAS: FRASES_VACIAS, EPP_BASE: EPP_BASE }
+  };
+
+  window.validarDocumento = validarDocumento;
+  window.preflight = preflight;
+  window.mostrarValidacion = abrirModalValidacion;
+
+})();
+
+/* ============================================================
+   INTEGRACIÓN (ejemplos)
+
+   // 1) En mostrarMIPER(), conservar los IDs crudos para poder validarlos.
+   //    Busca donde se construye la fila y agrega:
+   //
+   //    requisitoLegalIds: String(f.rl || '').split(/[;,|]/)
+   //                            .map(function(s){ return s.trim(); })
+   //                            .filter(Boolean),
+   //
+   // 2) Botón "Exportar" del PTS. Se le pasa también la MIPER del puesto para que
+   //    pueda comprobar que ningún riesgo intolerable quedó fuera del PTS:
+   //
+   //    function filasMiperDelPuesto(miperDocId, puesto) {
+   //      const doc = (window._ptsMiperDocs || []).find(d => d.id === miperDocId);
+   //      const filas = (doc && doc.miperData && doc.miperData.filas) || [];
+   //      return filas.filter(f => !puesto || f.puesto === puesto);
+   //    }
+   //
+   //    window.descargarPTSWord = function () {
+   //      const d = window._ptsData;
+   //      if (!d) { alert('No hay datos del PTS.'); return; }
+   //      const datos = Object.assign({}, d, {
+   //        peligrosMiper: filasMiperDelPuesto(d.miperDocId, d.puesto)
+   //      });
+   //      preflight('PTS', datos, function () { descargarPTSWordOriginal(); });
+   //    };
+   //
+   // 3) Antes de guardar la MIPER:
+   //
+   //    preflight('MIPER',
+   //      { filas: window._miperFilas, puestos: window._miperPuestos },
+   //      function () { guardarMIPERGuardadoOriginal(); });
+   //
+   // 4) Validación conjunta MIPER + PTS + IRL de un mismo puesto:
+   //
+   //    validarDocumento('CRUCE', { miper: filas, pts: window._ptsData, irl: window._irlData });
+   ============================================================ */
 
 window.abrirModuloMIPER = async function(){
   const emp=await fbGet('empresas',currentUser.empresaId);
@@ -4317,6 +5115,7 @@ function mostrarMIPER(resultado,emp,proceso,puesto,nTrab,genero,lugar,turno,pues
       nivelRiesgo:nivelCalc,
       medidasControl:f.me||f.medidasControl||'',
       requisitoLegal:expandirRL(f.rl||f.requisitoLegal),
+      requisitoLegalIds:String(f.rl||'').split(/[;,|]/).map(function(s){return s.trim();}).filter(Boolean),
       prelacion:f.pl||f.prelacion||'',
       tipoTarea:f.tipoTarea||''
     };
@@ -5197,19 +5996,25 @@ window.exportarMIPERExcel = async function(b64, empresa, rut, proceso, puesto, n
 
 window.guardarMIPERGuardado=async function(){
   if(window._miperFilas&&window._miperEmp){
-    const filas=window._miperFilas;
-    const miperB64=btoa(unescape(encodeURIComponent(JSON.stringify(filas))));
-    await guardarMIPER(miperB64,window._miperEmp.id,window._miperProceso,window._miperPuesto);
+    preflight('MIPER',{filas:window._miperFilas,puestos:window._miperPuestos||[]},async function(){
+      const filas=window._miperFilas;
+      const miperB64=btoa(unescape(encodeURIComponent(JSON.stringify(filas))));
+      await guardarMIPER(miperB64,window._miperEmp.id,window._miperProceso,window._miperPuesto);
+    });
   }
 }
 window.exportarMIPERPDFGuardado=function(){
   if(window._miperB64&&window._miperEmp){
-    exportarMIPERPDF(window._miperB64,window._miperEmp.razonSocial,window._miperEmp.rut,window._miperProceso,window._miperPuesto);
+    preflight('MIPER',{filas:window._miperFilas||[],puestos:window._miperPuestos||[]},function(){
+      exportarMIPERPDF(window._miperB64,window._miperEmp.razonSocial,window._miperEmp.rut,window._miperProceso,window._miperPuesto);
+    });
   }
 }
 window.exportarMIPERExcelGuardado=function(){
   if(window._miperB64&&window._miperEmp){
-    exportarMIPERExcel(window._miperB64,window._miperEmp.razonSocial,window._miperEmp.rut,window._miperProceso,window._miperPuesto,window._miperNTrab||'',window._miperGenero||'',window._miperLugar||'',window._miperTurno||'',window._miperPuestos||[],window._miperObservaciones||'');
+    preflight('MIPER',{filas:window._miperFilas||[],puestos:window._miperPuestos||[]},function(){
+      exportarMIPERExcel(window._miperB64,window._miperEmp.razonSocial,window._miperEmp.rut,window._miperProceso,window._miperPuesto,window._miperNTrab||'',window._miperGenero||'',window._miperLugar||'',window._miperTurno||'',window._miperPuestos||[],window._miperObservaciones||'');
+    });
   }
 }
 
