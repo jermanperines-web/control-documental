@@ -1831,7 +1831,17 @@ function mostrarPTS(){
     +'<button class="btn btn-primary" style="width:auto" onclick="guardarCambiosPTS();guardarPTSSistema()">Guardar en Sistema</button>'
     +'<button class="btn btn-success" style="width:auto" onclick="guardarCambiosPTS();descargarPTSWord()">↓ Word (.docx)</button>'
     +'<button class="btn btn-info" style="width:auto" onclick="guardarCambiosPTS();descargarPTSPDF()">↓ PDF</button>'
+    +'<button class="btn btn-secondary" style="width:auto" onclick="guardarCambiosPTS();auditarPTSConIA()">🔎 Auditar con IA</button>'
     +'</div>';
+}
+
+window.auditarPTSConIA=function(){
+  const d=window._ptsData; if(!d){alert('No hay datos del PTS.');return;}
+  evaluarDocumento('PTS',d,{
+    fuente:{peligrosMiper:d.peligrosMiper||[]},
+    onAplicar:function(documentoCorregido){ window._ptsData=documentoCorregido; mostrarPTS(); },
+    onContinuar:function(){}
+  });
 }
 
 window.guardarCambiosPTS=function(){
@@ -2676,7 +2686,17 @@ function mostrarIRL(){
     +'<button class="btn btn-primary" style="width:auto" onclick="guardarCambiosIRL();guardarIRLSistema()">Guardar en Sistema</button>'
     +'<button class="btn btn-success" style="width:auto" onclick="guardarCambiosIRL();descargarIRLWord()">↓ Word (.docx)</button>'
     +'<button class="btn btn-info" style="width:auto" onclick="guardarCambiosIRL();descargarIRLPDF()">↓ PDF</button>'
+    +'<button class="btn btn-secondary" style="width:auto" onclick="guardarCambiosIRL();auditarIRLConIA()">🔎 Auditar con IA</button>'
     +'</div>';
+}
+
+window.auditarIRLConIA=function(){
+  const d=window._irlData; if(!d){alert('No hay datos de la IRL.');return;}
+  evaluarDocumento('IRL',d,{
+    fuente:{peligrosMiper:d.peligrosMiper||[]},
+    onAplicar:function(documentoCorregido){ window._irlData=documentoCorregido; mostrarIRL(); },
+    onContinuar:function(){}
+  });
 }
 
 window.guardarCambiosIRL=function(){
@@ -4445,6 +4465,762 @@ function nivelVEP(vep){
    //    validarDocumento('CRUCE', { miper: filas, pts: window._ptsData, irl: window._irlData });
    ============================================================ */
 
+/* ============================================================
+   FASE 2 — CRITICO QA + REPARADOR POR PARCHE (con aprobacion humana)
+   Sistema de Control Documental (SCD)
+
+   QUE HACE
+   Despues de que el validador determinista (Fase 1) da el visto bueno,
+   un segundo agente AUDITA el documento contra una rubrica y devuelve
+   defectos localizados. Si recomienda reparar, un tercer paso PROPONE
+   parches (no los aplica solo): la ventana muestra el texto original y
+   el texto nuevo de cada uno, y el usuario decide si los aplica.
+
+   El critico NO redacta. El reparador NO reescribe sin que tu lo veas.
+   Nada se guarda en el documento hasta que el usuario hace clic en
+   "Aplicar sugerencias y continuar".
+
+   DONDE SE PEGA
+   Dentro del mismo <script type="module"> del index.html, despues de
+   validador-scd.js y antes de init();.
+
+   USO (paso manual, boton "Auditar con IA", no automatico en cada guardado):
+     evaluarDocumento('PTS', window._ptsData, {
+       fuente: { peligrosMiper: filas },
+       onAplicar: function (documentoCorregido) { window._ptsData = documentoCorregido; }
+     });
+
+   COSTO
+   Critico:  ~4-6k tokens de entrada, ~1k de salida.
+   Reparador (solo si el critico recomienda reparar): ~3-4k entrada, ~1k salida.
+   No corre automaticamente en cada guardado/exportacion (a diferencia del
+   validador determinista, que es gratis y si corre siempre).
+   ============================================================ */
+
+(function () {
+  'use strict';
+
+  const WORKER = 'https://dawn-fog-95d0.jermanperines.workers.dev';
+
+  const CONFIG = {
+    modeloCritico: 'claude-sonnet-4-5-20250929',
+    modeloReparador: 'claude-sonnet-4-5-20250929',
+    maxTokensCritico: 4000,
+    maxTokensReparador: 3000,
+    umbralAprobado: 4.2,
+    umbralRegenerar: 3.0,
+    timeoutMs: 120000
+  };
+
+  // ---------- Rubricas ----------
+
+  const RUBRICAS = {
+    MIPER: [
+      { id: 'trazabilidad', peso: 2, nombre: 'Trazabilidad a la tarea',
+        desc: 'Cada peligro corresponde realmente a la tarea descrita; no hay peligros genericos ni de otra faena.' },
+      { id: 'codificacion', peso: 2, nombre: 'Codificacion ISP',
+        desc: 'El codigo ISP, la familia y la definicion son los correctos para el peligro identificado.' },
+      { id: 'valoracion', peso: 2, nombre: 'Valoracion del riesgo',
+        desc: 'Probabilidad y consecuencia estan justificadas por el contexto; el VEP refleja la realidad de la faena.' },
+      { id: 'control', peso: 2, nombre: 'Medida de control',
+        desc: 'La medida es ejecutable, concreta y respeta la jerarquia (eliminar > sustituir > ingenieria > administrativo > EPP).' },
+      { id: 'legalidad', peso: 2, nombre: 'Requisito legal',
+        desc: 'El articulo citado existe, esta vigente y su contenido se relaciona con el riesgo de la fila.' },
+      { id: 'especificidad', peso: 1, nombre: 'Especificidad',
+        desc: 'No hay frases vacias: cada control dice que, como y con que.' }
+    ],
+    PTS: [
+      { id: 'trazabilidad', peso: 2, nombre: 'Trazabilidad a la MIPER',
+        desc: 'Todo peligro del PTS viene de la MIPER y todo riesgo intolerable esta cubierto.' },
+      { id: 'legalidad', peso: 2, nombre: 'Respaldo normativo',
+        desc: 'Las normas citadas son correctas, vigentes y pertinentes al rubro y a la actividad.' },
+      { id: 'completitud', peso: 1, nombre: 'Completitud',
+        desc: 'Estan todas las secciones que exige el DS 44 y no falta ninguna obligacion aplicable al rubro.' },
+      { id: 'accionabilidad', peso: 2, nombre: 'Accionabilidad',
+        desc: 'Cada paso tiene verbo de accion, responsable implicito y criterio verificable de ejecucion.' },
+      { id: 'especificidad', peso: 2, nombre: 'Especificidad',
+        desc: 'El procedimiento describe ESTA actividad, no una plantilla generica de seguridad.' },
+      { id: 'consistencia', peso: 1, nombre: 'Consistencia interna',
+        desc: 'Nombres de puesto, EPP, equipos y numeracion coinciden entre secciones.' },
+      { id: 'legibilidad', peso: 1, nombre: 'Legibilidad',
+        desc: 'Frases cortas, voz activa, sin jerga inventada ni redundancias.' }
+    ],
+    IRL: [
+      { id: 'trazabilidad', peso: 2, nombre: 'Trazabilidad a la MIPER',
+        desc: 'Los riesgos informados son exactamente los del puesto en la MIPER.' },
+      { id: 'completitud', peso: 2, nombre: 'Completitud',
+        desc: 'Estan la actividad, el lugar, las amenazas naturales y antropicas y el procedimiento GRD.' },
+      { id: 'legalidad', peso: 2, nombre: 'Cumplimiento legal',
+        desc: 'Incluye la Ley 21.643 (acoso y violencia) y las obligaciones del Art. 15 y Art. 19 del DS 44.' },
+      { id: 'accionabilidad', peso: 2, nombre: 'Accionabilidad',
+        desc: 'El trabajador puede entender que riesgos enfrenta y que hacer ante una emergencia.' },
+      { id: 'especificidad', peso: 1, nombre: 'Especificidad',
+        desc: 'Las caracteristicas del lugar y las amenazas son propias de esta faena, no genericas.' },
+      { id: 'legibilidad', peso: 1, nombre: 'Legibilidad',
+        desc: 'Lenguaje claro para un trabajador del rubro, sin tecnicismos innecesarios.' }
+    ]
+  };
+
+  // ---------- Utilidades ----------
+
+  function clonar(o) {
+    return JSON.parse(JSON.stringify(o));
+  }
+
+  function escapar(s) {
+    if (typeof esc === 'function') return esc(s);
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function recortar(s, n) {
+    const t = String(s == null ? '' : s).trim();
+    return t.length > n ? t.substring(0, n) + '…' : t;
+  }
+
+  function extraerJSON(texto) {
+    const t = String(texto || '').replace(/```json/g, '').replace(/```/g, '').trim();
+    const i = t.indexOf('{');
+    const j = t.lastIndexOf('}');
+    if (i < 0 || j <= i) throw new Error('La respuesta no contiene JSON.');
+    return JSON.parse(t.substring(i, j + 1));
+  }
+
+  async function llamarIA(params) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(function () { ctrl.abort(); }, CONFIG.timeoutMs);
+    try {
+      const r = await fetch(WORKER, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(params),
+        signal: ctrl.signal
+      });
+      const data = await r.json();
+      if (!r.ok) {
+        throw new Error('Worker HTTP ' + r.status + ': ' + recortar(JSON.stringify(data), 200));
+      }
+      return data;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function pedirEstructura(opciones) {
+    const tool = opciones.tool;
+    const data = await llamarIA({
+      model: opciones.modelo || CONFIG.modeloCritico,
+      max_tokens: opciones.maxTokens || 3000,
+      system: opciones.system,
+      messages: [{ role: 'user', content: opciones.user }],
+      tools: [tool],
+      tool_choice: { type: 'tool', name: tool.name }
+    });
+
+    const bloque = (data.content || []).find(function (b) {
+      return b.type === 'tool_use' && b.name === tool.name;
+    });
+
+    if (bloque && bloque.input) {
+      return { resultado: bloque.input, usage: data.usage || null, via: 'tool_use' };
+    }
+
+    const texto = (data.content || [])
+      .filter(function (b) { return b.type === 'text'; })
+      .map(function (b) { return b.text; })
+      .join('\n');
+
+    if (!texto) throw new Error('El agente no devolvio contenido utilizable.');
+    return { resultado: extraerJSON(texto), usage: data.usage || null, via: 'texto' };
+  }
+
+  // ---------- Documento -> texto para el critico ----------
+
+  function serializarDocumento(tipo, d) {
+    if (tipo === 'MIPER') {
+      const filas = (d.filas || []).map(function (f, i) {
+        return {
+          n: i + 1,
+          puesto: f.puesto, tarea: f.tarea, rutinaria: f.rutinaria,
+          peligro: f.gema, familia: f.familia, codigo: f.codigoISP,
+          riesgo: f.riesgoEspecifico,
+          p: f.probabilidad, c: f.consecuencia, vep: f.vep,
+          medida: f.medidasControl,
+          requisitoLegal: f.requisitoLegal,
+          prelacion: f.prelacion
+        };
+      });
+      return { tipo: 'MIPER', filas: filas };
+    }
+
+    if (tipo === 'PTS') {
+      return {
+        tipo: 'PTS',
+        actividad: d.actividad,
+        objetivo: d.objetivo,
+        alcance: d.alcance,
+        normativa: d.normativaEspecifica,
+        procedimiento: d.procedimiento,
+        peligros: d.peligros,
+        epp: d.eppEspecifico,
+        emergencias: d.emergenciaEspecifica
+      };
+    }
+
+    return {
+      tipo: 'IRL',
+      actividad: d.actividad,
+      area: d.area,
+      jornada: d.jornada,
+      descripcionActividad: d.actividadDescripcion,
+      factoresCriticos: d.factoresCriticos,
+      caracteristicasLugar: d.caracteristicasLugar,
+      sustancias: d.incluirSustancias ? d.sustancias : 'no aplica',
+      amenazasNaturales: d.amenazasNaturales,
+      amenazasAntropicas: d.amenazasAntropicas,
+      procedimientoGRD: d.procedimientoGRD,
+      riesgos: d.peligros
+    };
+  }
+
+  function textoRubrica(tipo) {
+    return (RUBRICAS[tipo] || []).map(function (r) {
+      return '- ' + r.id + ' (peso ' + r.peso + ') · ' + r.nombre + ': ' + r.desc;
+    }).join('\n');
+  }
+
+  // ---------- Critico ----------
+
+  const TOOL_CRITICA = {
+    name: 'emitir_critica',
+    description: 'Emite el informe de auditoria del documento. No reescribe el documento.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        dimensiones: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              id: { type: 'string' },
+              nota: { type: 'integer', minimum: 1, maximum: 5 },
+              justificacion: { type: 'string' }
+            },
+            required: ['id', 'nota', 'justificacion']
+          }
+        },
+        defectos: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              sev: { type: 'string', enum: ['critica', 'alta', 'media', 'baja'] },
+              ubicacion: { type: 'string', description: 'Seccion exacta, numero de paso o indice de fila.' },
+              tipo: {
+                type: 'string',
+                enum: ['generico', 'inventado', 'incoherente', 'incompleto', 'ilegal',
+                       'no_ejecutable', 'duplicado', 'estilo']
+              },
+              detalle: { type: 'string' },
+              correccion: { type: 'string', description: 'Que deberia decir, en una frase.' }
+            },
+            required: ['sev', 'ubicacion', 'tipo', 'detalle']
+          }
+        },
+        comentarioGeneral: { type: 'string' }
+      },
+      required: ['dimensiones', 'defectos', 'comentarioGeneral']
+    }
+  };
+
+  function systemCritico(tipo) {
+    return [
+      'Eres un auditor senior de documentos de seguridad y salud en el trabajo en Chile,',
+      'con experiencia en fiscalizaciones de la Direccion del Trabajo y de la SUSESO.',
+      '',
+      'Tu unica tarea es AUDITAR el documento que recibes. NO lo reescribas, NO devuelvas el documento.',
+      '',
+      'Reglas estrictas:',
+      '1. Solo puedes usar como fuente de verdad el CONTEXTO entregado. Si un dato no esta ahi,',
+      '   no lo evalues como error de contenido; evalua si el documento lo invento.',
+      '2. Cada defecto debe senalar una ubicacion exacta (seccion, numero de paso o numero de fila).',
+      '3. No inventes articulos, normas ni numeros. Si crees que falta una norma, describela por nombre,',
+      '   sin inventar el numero de articulo.',
+      '4. Se exigente: un documento que un trabajador no podria ejecutar manana no merece mas de 3.',
+      '5. Si el documento esta bien, dilo. No generes defectos de relleno para parecer riguroso.',
+      '6. Un defecto de fondo (peligro inventado, cita falsa, control no ejecutable) siempre pesa mas',
+      '   que uno de forma (redaccion, longitud de frase).',
+      '',
+      'Escala de nota por dimension:',
+      '  5 = impecable, no requiere cambios.',
+      '  4 = correcto, con mejoras menores.',
+      '  3 = usable pero con vacios que un experto corregiria.',
+      '  2 = deficiente, requiere reescritura parcial.',
+      '  1 = inaceptable o inventado.',
+      '',
+      'Rubrica del documento ' + tipo + ':',
+      textoRubrica(tipo)
+    ].join('\n');
+  }
+
+  function construirUserCritico(tipo, documento, fuente) {
+    return [
+      'DOCUMENTO A AUDITAR (JSON):',
+      JSON.stringify(documento, null, 1),
+      '',
+      'CONTEXTO / FUENTE DE VERDAD (lo unico que puedes usar para validar hechos):',
+      JSON.stringify(fuente || {}, null, 1),
+      '',
+      'Devuelve el informe con la herramienta emitir_critica.'
+    ].join('\n');
+  }
+
+  function calcularNota(dimensiones, tipo) {
+    const rub = RUBRICAS[tipo] || [];
+    let suma = 0;
+    let pesoTotal = 0;
+
+    rub.forEach(function (r) {
+      const d = (dimensiones || []).find(function (x) { return x.id === r.id; });
+      const nota = d ? Number(d.nota) : 0;
+      if (!nota) return;
+      suma += nota * r.peso;
+      pesoTotal += r.peso;
+    });
+
+    return pesoTotal ? Math.round((suma / pesoTotal) * 10) / 10 : 0;
+  }
+
+  async function criticar(tipo, documento, fuente) {
+    const t0 = Date.now();
+    const resp = await pedirEstructura({
+      modelo: CONFIG.modeloCritico,
+      maxTokens: CONFIG.maxTokensCritico,
+      system: systemCritico(tipo),
+      user: construirUserCritico(tipo, documento, fuente),
+      tool: TOOL_CRITICA
+    });
+
+    const r = resp.resultado || {};
+    const defectos = Array.isArray(r.defectos) ? r.defectos : [];
+    const nota = calcularNota(r.dimensiones || [], tipo);
+    const graves = defectos.filter(function (d) {
+      return d.sev === 'critica' || d.sev === 'alta';
+    }).length;
+
+    let recomendacion;
+    if (nota >= CONFIG.umbralAprobado && graves === 0) recomendacion = 'aprobar';
+    else if (nota < CONFIG.umbralRegenerar) recomendacion = 'regenerar';
+    else recomendacion = 'reparar';
+
+    return {
+      tipo: tipo,
+      nota: nota,
+      dimensiones: r.dimensiones || [],
+      defectos: defectos,
+      comentarioGeneral: r.comentarioGeneral || '',
+      recomendacion: recomendacion,
+      usage: resp.usage,
+      via: resp.via,
+      ms: Date.now() - t0
+    };
+  }
+
+  // ---------- Reparador: PROPONE parches, no los aplica a ciegas ----------
+
+  const TOOL_PARCHES = {
+    name: 'emitir_parches',
+    description: 'Devuelve solo las modificaciones puntuales propuestas al documento, identificadas por ruta. No se aplican automaticamente: el usuario las aprueba.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        parches: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              ruta: {
+                type: 'string',
+                description: 'Ruta del campo. Ej: objetivo | procedimiento[0].titulo | procedimiento[0].pasos[2] | eppEspecifico | peligros[3].medida'
+              },
+              valorNuevo: {
+                description: 'Texto de reemplazo propuesto, o array si la ruta apunta a una lista completa.'
+              },
+              motivo: { type: 'string' }
+            },
+            required: ['ruta', 'valorNuevo', 'motivo']
+          }
+        },
+        noReparables: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Defectos que no se pueden corregir sin informacion que no esta en el contexto.'
+        }
+      },
+      required: ['parches']
+    }
+  };
+
+  const RUTAS_PERMITIDAS = new RegExp('^(' + [
+    'objetivo', 'alcance',
+    'normativaEspecifica', 'normativaEspecifica\\[\\d+\\]',
+    'eppEspecifico', 'eppEspecifico\\[\\d+\\]',
+    'actividadDescripcion', 'actividadDescripcion\\[\\d+\\]',
+    'caracteristicasLugar', 'caracteristicasLugar\\[\\d+\\]',
+    'amenazasNaturales', 'amenazasNaturales\\[\\d+\\]',
+    'amenazasAntropicas', 'amenazasAntropicas\\[\\d+\\]',
+    'procedimientoGRD', 'procedimientoGRD\\[\\d+\\]',
+    'factoresCriticos', 'factoresCriticos\\[\\d+\\]',
+    'procedimiento\\[\\d+\\]\\.titulo',
+    'procedimiento\\[\\d+\\]\\.pasos', 'procedimiento\\[\\d+\\]\\.pasos\\[\\d+\\]',
+    'emergenciaEspecifica\\[\\d+\\]\\.titulo',
+    'emergenciaEspecifica\\[\\d+\\]\\.pasos', 'emergenciaEspecifica\\[\\d+\\]\\.pasos\\[\\d+\\]',
+    'peligros\\[\\d+\\]\\.(peligro|riesgo|medida)',
+    'sustancias\\[\\d+\\]\\.(titulo|riesgos|medidas)'
+  ].join('|') + ')$');
+
+  function partesDeRuta(ruta) {
+    return String(ruta)
+      .replace(/\[(\d+)\]/g, '.$1')
+      .split('.')
+      .filter(function (p) { return p !== ''; });
+  }
+
+  function getPorRuta(obj, ruta) {
+    const partes = partesDeRuta(ruta);
+    let cur = obj;
+    for (let i = 0; i < partes.length; i++) {
+      if (cur == null) return undefined;
+      cur = cur[partes[i]];
+    }
+    return cur;
+  }
+
+  function setPorRuta(obj, ruta, valor) {
+    const partes = partesDeRuta(ruta);
+    if (!partes.length) return false;
+    let cur = obj;
+    for (let i = 0; i < partes.length - 1; i++) {
+      const k = partes[i];
+      if (cur[k] == null) return false;
+      cur = cur[k];
+    }
+    const ultima = partes[partes.length - 1];
+    if (cur == null) return false;
+    cur[ultima] = clonar(valor);
+    return true;
+  }
+
+  // Calcula los parches sobre una COPIA del documento y conserva el valor
+  // anterior de cada uno, para poder mostrar un antes/despues real en la
+  // ventana de aprobacion. El documento que recibio evaluarDocumento() NO
+  // se modifica aqui.
+  function proponerParches(documento, parches) {
+    const salida = clonar(documento);
+    const aplicados = [];
+    const rechazados = [];
+
+    (parches || []).forEach(function (p) {
+      const ruta = String(p && p.ruta || '').trim();
+      if (!ruta) return;
+
+      if (!RUTAS_PERMITIDAS.test(ruta)) {
+        rechazados.push({ ruta: ruta, motivo: 'ruta no permitida' });
+        return;
+      }
+      const valorAnterior = getPorRuta(salida, ruta);
+      const ok = setPorRuta(salida, ruta, p.valorNuevo);
+      if (ok) {
+        aplicados.push({
+          ruta: ruta,
+          motivo: p.motivo || '',
+          valorAnterior: valorAnterior,
+          valorNuevo: p.valorNuevo
+        });
+      } else {
+        rechazados.push({ ruta: ruta, motivo: 'ruta inexistente en el documento' });
+      }
+    });
+
+    return { documentoPropuesto: salida, aplicados: aplicados, rechazados: rechazados };
+  }
+
+  async function reparar(tipo, documento, critica, fuente) {
+    const graves = (critica.defectos || []).filter(function (d) {
+      return d.sev === 'critica' || d.sev === 'alta';
+    });
+
+    if (!graves.length) {
+      return { documentoPropuesto: documento, aplicados: [], rechazados: [], saltado: true };
+    }
+
+    const system = [
+      'Eres un editor tecnico de documentos de prevencion de riesgos en Chile.',
+      'Recibes un documento y una lista de defectos detectados por un auditor.',
+      'Devuelves SOLO los parches propuestos, identificados por ruta. Un humano decidira',
+      'si los aplica: no estas escribiendo el documento final.',
+      '',
+      'Reglas:',
+      '1. NO propongas cambios en lo que no esta defectuoso. Un parche por defecto, ni uno mas.',
+      '2. NO inventes datos. Si para corregir un defecto necesitas informacion que no esta en el',
+      '   contexto, no lo parches: declaralo en noReparables.',
+      '3. Respeta la longitud y el tono del documento. No agregues secciones nuevas.',
+      '4. Si el valor nuevo es una lista completa, envia un array de strings.',
+      '5. Usa exactamente las rutas del esquema. Una ruta mal escrita se descarta.',
+      '',
+      'Rutas validas:',
+      '  objetivo | alcance',
+      '  procedimiento[N].titulo | procedimiento[N].pasos | procedimiento[N].pasos[M]',
+      '  emergenciaEspecifica[N].titulo | emergenciaEspecifica[N].pasos | emergenciaEspecifica[N].pasos[M]',
+      '  eppEspecifico | eppEspecifico[N] | normativaEspecifica | normativaEspecifica[N]',
+      '  peligros[N].peligro | peligros[N].riesgo | peligros[N].medida',
+      '  actividadDescripcion | caracteristicasLugar | factoresCriticos',
+      '  amenazasNaturales | amenazasAntropicas | procedimientoGRD',
+      '  sustancias[N].titulo | sustancias[N].riesgos | sustancias[N].medidas'
+    ].join('\n');
+
+    const user = [
+      'DOCUMENTO (JSON):',
+      JSON.stringify(documento, null, 1),
+      '',
+      'DEFECTOS A CORREGIR (solo severidad alta y critica):',
+      JSON.stringify(graves, null, 1),
+      '',
+      'CONTEXTO / FUENTE DE VERDAD:',
+      JSON.stringify(fuente || {}, null, 1),
+      '',
+      'Devuelve los parches propuestos con la herramienta emitir_parches.'
+    ].join('\n');
+
+    const resp = await pedirEstructura({
+      modelo: CONFIG.modeloReparador,
+      maxTokens: CONFIG.maxTokensReparador,
+      system: system,
+      user: user,
+      tool: TOOL_PARCHES
+    });
+
+    const r = resp.resultado || {};
+    const propuesta = proponerParches(documento, r.parches || []);
+
+    return {
+      documentoPropuesto: propuesta.documentoPropuesto,
+      aplicados: propuesta.aplicados,
+      rechazados: propuesta.rechazados.concat(
+        (r.noReparables || []).map(function (t) { return { ruta: '-', motivo: t }; })
+      ),
+      usage: resp.usage
+    };
+  }
+
+  // ---------- Orquestacion (una sola pasada; nada se aplica sin aprobacion) ----------
+
+  async function evaluar(tipo, datos, opciones) {
+    opciones = opciones || {};
+    const fuente = opciones.fuente || {};
+    const registro = { pasos: [], critica: null, propuesta: null, documentoOriginal: datos };
+
+    if (typeof window.validarDocumento === 'function') {
+      const det = window.validarDocumento(tipo, datos);
+      registro.pasos.push({ etapa: 'determinista', estado: det.estado, score: det.score });
+      if (det.estado === 'bloqueado') {
+        registro.resultado = 'bloqueado_determinista';
+        registro.determinista = det;
+        return registro;
+      }
+    }
+
+    let critica;
+    try {
+      critica = await criticar(tipo, serializarDocumento(tipo, datos), fuente);
+    } catch (e) {
+      registro.pasos.push({ etapa: 'critico', error: e.message });
+      registro.resultado = 'critico_no_disponible';
+      registro.error = e.message;
+      return registro;
+    }
+    registro.critica = critica;
+    registro.pasos.push({ etapa: 'critico', nota: critica.nota, recomendacion: critica.recomendacion });
+
+    if (critica.recomendacion === 'aprobar') {
+      registro.resultado = 'aprobado';
+      return registro;
+    }
+    if (critica.recomendacion === 'regenerar') {
+      registro.resultado = 'regenerar';
+      return registro;
+    }
+
+    // recomendacion === 'reparar': PROPONER parches, sin aplicarlos todavia.
+    try {
+      const prop = await reparar(tipo, datos, critica, fuente);
+      registro.propuesta = prop;
+      registro.pasos.push({ etapa: 'reparador', propuestos: prop.aplicados.length });
+      registro.resultado = prop.aplicados.length ? 'propuesta_pendiente' : 'sin_propuesta_aplicable';
+    } catch (e) {
+      registro.pasos.push({ etapa: 'reparador', error: e.message });
+      registro.resultado = 'reparador_no_disponible';
+    }
+
+    return registro;
+  }
+
+  // ---------- Interfaz ----------
+
+  const SEV_COLOR = { critica: '#dc2626', alta: '#ea580c', media: '#d97706', baja: '#0284c7' };
+
+  function modalInforme(registro, tipo, datosOriginales, continuar) {
+    const c = registro.critica;
+    const sinCritica = !c;
+
+    const dims = sinCritica ? '' : (c.dimensiones || []).map(function (d) {
+      const rub = (RUBRICAS[tipo] || []).find(function (r) { return r.id === d.id; });
+      const nombre = rub ? rub.nombre : d.id;
+      const pct = Math.max(0, Math.min(100, (Number(d.nota) / 5) * 100));
+      const color = d.nota >= 4 ? '#16a34a' : (d.nota >= 3 ? '#d97706' : '#dc2626');
+      return '<div style="margin-bottom:9px">' +
+        '<div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:2px">' +
+        '<span>' + escapar(nombre) + '</span>' +
+        '<strong style="color:' + color + '">' + d.nota + '/5</strong></div>' +
+        '<div style="height:6px;background:#e2e8f0;border-radius:3px;overflow:hidden">' +
+        '<div style="height:100%;width:' + pct + '%;background:' + color + '"></div></div>' +
+        (d.justificacion ? '<div style="font-size:11px;color:#64748b;margin-top:2px">' +
+          escapar(recortar(d.justificacion, 160)) + '</div>' : '') +
+        '</div>';
+    }).join('');
+
+    const defectos = sinCritica ? '' : (c.defectos || []).map(function (d) {
+      return '<div style="display:flex;gap:8px;padding:7px 0;border-bottom:1px solid #e2e8f0;font-size:12px">' +
+        '<span style="flex-shrink:0;font-weight:700;color:' + (SEV_COLOR[d.sev] || '#64748b') +
+        ';min-width:58px">' + escapar(String(d.sev || '').toUpperCase()) + '</span>' +
+        '<span style="flex:1"><strong>' + escapar(recortar(d.detalle, 220)) + '</strong>' +
+        (d.ubicacion ? '<br><span style="color:#64748b;font-size:11px">' + escapar(d.ubicacion) + '</span>' : '') +
+        (d.correccion ? '<br><span style="color:#16a34a;font-size:11px">Sugerencia: ' +
+          escapar(recortar(d.correccion, 180)) + '</span>' : '') +
+        '</span></div>';
+    }).join('');
+
+    // Antes/despues de cada parche PROPUESTO (nada esta aplicado todavia).
+    const prop = registro.propuesta;
+    const hayPropuestas = prop && prop.aplicados && prop.aplicados.length;
+    const propuestasHtml = hayPropuestas ? prop.aplicados.map(function (p) {
+      const antes = Array.isArray(p.valorAnterior) ? p.valorAnterior.join(' | ') : p.valorAnterior;
+      const despues = Array.isArray(p.valorNuevo) ? p.valorNuevo.join(' | ') : p.valorNuevo;
+      return '<div style="padding:8px 0;border-bottom:1px solid #e2e8f0;font-size:12px">' +
+        '<div style="color:#64748b;font-size:11px;margin-bottom:3px">' + escapar(p.ruta) +
+        (p.motivo ? ' — ' + escapar(recortar(p.motivo, 100)) : '') + '</div>' +
+        '<div style="background:#fef2f2;border-radius:6px;padding:6px 8px;margin-bottom:4px;' +
+        'text-decoration:line-through;color:#991b1b">' + escapar(recortar(antes, 220)) + '</div>' +
+        '<div style="background:#f0fdf4;border-radius:6px;padding:6px 8px;color:#166534">' +
+        escapar(recortar(despues, 220)) + '</div></div>';
+    }).join('') : '';
+
+    const titulo = sinCritica
+      ? 'Auditoria no disponible'
+      : (c.recomendacion === 'aprobar' ? 'Documento aprobado por el auditor'
+        : (c.recomendacion === 'regenerar' ? 'Documento insuficiente'
+          : (hayPropuestas ? 'Correcciones propuestas — revisa y decide' : 'Documento reparable')));
+
+    const notaTxt = sinCritica ? '—' : c.nota + '/5';
+
+    const botones = hayPropuestas
+      ? ('<button class="btn btn-secondary" onclick="closeModal()">Seguir editando</button>' +
+         '<button class="btn btn-outline" id="qaSinCambios">Continuar sin aplicar</button>' +
+         '<button class="btn btn-primary" id="qaAplicar">Aplicar sugerencias y continuar</button>')
+      : ('<button class="btn btn-secondary" onclick="closeModal()">Seguir editando</button>' +
+         '<button class="btn btn-primary" id="qaSinCambios">Continuar</button>');
+
+    const html =
+      '<div class="modal-header"><h3>' + titulo + '</h3>' +
+      '<button class="modal-close" onclick="closeModal()">x</button></div>' +
+      '<div class="modal-body">' +
+      '<div style="display:flex;align-items:center;gap:14px;padding:14px;border-radius:10px;' +
+      'background:#f8fafc;border:1px solid #e2e8f0;margin-bottom:14px">' +
+      '<div style="width:58px;height:58px;border-radius:50%;background:' +
+      (sinCritica ? '#64748b' : (c.nota >= CONFIG.umbralAprobado ? '#16a34a' : '#d97706')) +
+      ';color:white;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px">' +
+      notaTxt + '</div>' +
+      '<div style="font-size:12px;line-height:1.6">' +
+      '<strong>' + escapar(tipo) + '</strong> · ' +
+      (sinCritica ? 'auditor no disponible' : (c.defectos || []).length + ' hallazgo(s)') +
+      '<br><span style="color:#64748b">' + escapar(recortar(c && c.comentarioGeneral, 220)) + '</span>' +
+      '</div></div>' +
+      (sinCritica ? '<p style="font-size:13px;color:#92400e">No se pudo contactar al auditor. ' +
+        'El documento paso las validaciones automaticas, pero no la revision de calidad.</p>' : dims) +
+      (defectos ? '<div style="max-height:30vh;overflow:auto;margin-top:14px">' + defectos + '</div>' : '') +
+      (hayPropuestas ? '<p style="font-size:12px;font-weight:700;margin-top:14px">Correcciones propuestas (revisa antes de aplicar):</p>' +
+        '<div style="max-height:30vh;overflow:auto">' + propuestasHtml + '</div>' : '') +
+      '</div>' +
+      '<div class="modal-footer" style="flex-wrap:wrap;gap:8px">' + botones + '</div>';
+
+    window.openModal(html);
+
+    const btnSin = document.getElementById('qaSinCambios');
+    if (btnSin) {
+      btnSin.onclick = function () {
+        window.closeModal();
+        if (continuar) continuar(datosOriginales, registro);
+      };
+    }
+    const btnAplicar = document.getElementById('qaAplicar');
+    if (btnAplicar) {
+      btnAplicar.onclick = function () {
+        window.closeModal();
+        const corregido = prop.documentoPropuesto;
+        if (continuar) continuar(corregido, registro);
+      };
+    }
+  }
+
+  // Punto de entrada con UI: valida, audita, propone correcciones (sin
+  // aplicarlas) y deja que el usuario decida antes de continuar.
+  async function evaluarDocumento(tipo, datos, opciones) {
+    opciones = opciones || {};
+    const onContinuar = opciones.onContinuar || function () {};
+    const onAplicar = opciones.onAplicar || function () {};
+
+    const registro = await evaluar(tipo, datos, { fuente: opciones.fuente });
+
+    if (registro.resultado === 'bloqueado_determinista') {
+      // El validador gratuito ya bloquea: no vale la pena gastar en el critico.
+      if (typeof window.mostrarValidacion === 'function') {
+        window.mostrarValidacion(registro.determinista, function () { onContinuar(datos, registro); });
+      }
+      return registro;
+    }
+
+    modalInforme(registro, tipo, datos, function (documentoFinal, reg) {
+      if (documentoFinal !== datos) {
+        try { onAplicar(documentoFinal); } catch (e) { /* noop */ }
+      }
+      onContinuar(documentoFinal, reg);
+    });
+
+    return registro;
+  }
+
+  // ---------- Exportar ----------
+
+  window.CRITICO = {
+    config: CONFIG,
+    rubricas: RUBRICAS,
+    evaluar: evaluar,
+    evaluarDocumento: evaluarDocumento,
+    criticar: criticar,
+    reparar: reparar,
+    proponerParches: proponerParches,
+    getPorRuta: getPorRuta,
+    setPorRuta: setPorRuta,
+    calcularNota: calcularNota,
+    serializarDocumento: serializarDocumento
+  };
+
+  window.evaluarDocumento = evaluarDocumento;
+
+})();
+
+
 window.abrirModuloMIPER = async function(){
   const emp=await fbGet('empresas',currentUser.empresaId);
   if(!emp){alert('No se encontro informacion de la empresa.');return;}
@@ -5272,7 +6048,15 @@ function renderTablaMIPER(){
     +'<button class="btn btn-primary" style="width:auto" onclick="guardarMIPERGuardado()">Guardar en Sistema</button>'
     +'<button class="btn btn-success" style="width:auto" onclick="exportarMIPERPDFGuardado()">Descargar PDF</button>'
     +'<button class="btn btn-info" style="width:auto" onclick="exportarMIPERExcelGuardado()">↓ Excel DS44</button>'
+    +'<button class="btn btn-secondary" style="width:auto" onclick="auditarMIPERConIA()">🔎 Auditar con IA</button>'
     +'</div>';
+}
+
+window.auditarMIPERConIA=function(){
+  if(!window._miperFilas||!window._miperEmp){alert('No hay datos de la MIPER.');return;}
+  evaluarDocumento('MIPER',{filas:window._miperFilas,puestos:window._miperPuestos||[]},{
+    onContinuar:function(){}
+  });
 }
 
 
