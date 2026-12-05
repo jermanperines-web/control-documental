@@ -1525,7 +1525,7 @@ window.investigarDirectricesPTS = async function(id, nombre) {
       const tool={type:'web_search_20250305',name:'web_search',max_uses:5};
       if(restringido)tool.allowed_domains=Array.from(new Set(dominios));
       const rr=await fetch(WORKER,{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({model:'claude-sonnet-4-5-20250929',max_tokens:2500,system:sistemaR,tools:[tool],messages:[{role:'user',content:userR}]})});
+        body:JSON.stringify({model:'claude-sonnet-5-5',max_tokens:2500,system:sistemaR,tools:[tool],messages:[{role:'user',content:userR}]})});
       const dr=await rr.json();
       let t='';const urls=[];
       (dr.content||[]).forEach(function(b){
@@ -1680,7 +1680,7 @@ window.generarPTSIA = async function(){
         const tool={type:'web_search_20250305',name:'web_search',max_uses:5};
         if(restringido)tool.allowed_domains=Array.from(new Set(dominios));
         const rr=await fetch(WORKER,{method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({model:'claude-sonnet-4-5-20250929',max_tokens:2500,system:sistemaR,tools:[tool],messages:[{role:'user',content:userR}]})});
+          body:JSON.stringify({model:'claude-sonnet-5-5',max_tokens:2500,system:sistemaR,tools:[tool],messages:[{role:'user',content:userR}]})});
         const dr=await rr.json();
         if(!rr.ok){console.log('Busqueda web - Worker respondio con error. HTTP '+rr.status+':', JSON.stringify(dr));}
         let t='';const urls=[];
@@ -1731,7 +1731,7 @@ window.generarPTSIA = async function(){
     }
     async function ptsPedirJSON(mensaje){
       const r=await fetch(WORKER,{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({model:'claude-sonnet-4-5-20250929',max_tokens:6000,system:sistema2,messages:[{role:'user',content:mensaje}]})});
+        body:JSON.stringify({model:'claude-sonnet-5-5',max_tokens:6000,system:sistema2,messages:[{role:'user',content:mensaje}]})});
       const d=await r.json();
       if(!r.ok){console.log('PTS - Worker respondio con error. HTTP '+r.status+':', JSON.stringify(d));}
       else{console.log('PTS - RAW DATA (HTTP '+r.status+'):', JSON.stringify(d).substring(0,500));}
@@ -2524,7 +2524,7 @@ window.generarIRLIA = async function(){
         const tool={type:'web_search_20250305',name:'web_search',max_uses:5};
         if(restringido)tool.allowed_domains=Array.from(new Set(dominios));
         const rr=await fetch(WORKER,{method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({model:'claude-sonnet-4-5-20250929',max_tokens:2500,system:sistemaR,tools:[tool],messages:[{role:'user',content:userR}]})});
+          body:JSON.stringify({model:'claude-sonnet-5-5',max_tokens:2500,system:sistemaR,tools:[tool],messages:[{role:'user',content:userR}]})});
         const dr=await rr.json();
         if(!rr.ok){console.log('Busqueda web - Worker respondio con error. HTTP '+rr.status+':', JSON.stringify(dr));}
         let t='';const urls=[];
@@ -2579,7 +2579,7 @@ window.generarIRLIA = async function(){
     }
     async function irlPedirJSON(mensaje){
       const r=await fetch(WORKER,{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({model:'claude-sonnet-4-5-20250929',max_tokens:6000,system:sistemaIRL,messages:[{role:'user',content:mensaje}]})});
+        body:JSON.stringify({model:'claude-sonnet-5-5',max_tokens:6000,system:sistemaIRL,messages:[{role:'user',content:mensaje}]})});
       const d=await r.json();
       let t=''; (d.content||[]).forEach(function(b){if(b.type==='text')t+=b.text;});
       return t;
@@ -3147,7 +3147,7 @@ window.investigarBibliotecaLegalAdmin = async function(id) {
       const tool={type:'web_search_20250305',name:'web_search',max_uses:5};
       if(restringido)tool.allowed_domains=Array.from(new Set(dominios));
       const rr=await fetch(WORKER,{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({model:'claude-sonnet-4-5-20250929',max_tokens:1500,system:sistemaR,tools:[tool],messages:[{role:'user',content:userR}]})});
+        body:JSON.stringify({model:'claude-sonnet-5-5',max_tokens:1500,system:sistemaR,tools:[tool],messages:[{role:'user',content:userR}]})});
       const dr=await rr.json();
       let t='';const urls=[];
       (dr.content||[]).forEach(function(b){
@@ -4503,8 +4503,8 @@ function nivelVEP(vep){
   const WORKER = 'https://dawn-fog-95d0.jermanperines.workers.dev';
 
   const CONFIG = {
-    modeloCritico: 'claude-sonnet-4-5-20250929',
-    modeloReparador: 'claude-sonnet-4-5-20250929',
+    modeloCritico: 'claude-sonnet-5-5',
+    modeloReparador: 'claude-sonnet-5-5',
     maxTokensCritico: 4000,
     maxTokensReparador: 3000,
     umbralAprobado: 4.2,
@@ -5577,7 +5577,7 @@ window.generarMIPERIA=async function(empresaId){
     document.getElementById('modalContent').querySelector('p').textContent='Buscando legislacion actualizada...';
     const respWeb=await fetch(WORKER,{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({
-        model:'claude-sonnet-4-5-20250929',
+        model:'claude-sonnet-5-5',
         max_tokens:2000,
         system:'Busca en la web informacion sobre DS 44/2025 Chile prevencion riesgos laborales. Resume en maximo 300 palabras los articulos mas relevantes para una MIPER.',
         tools:[{type:'web_search_20250305',name:'web_search'}],
@@ -5631,7 +5631,7 @@ window.generarMIPERIA=async function(empresaId){
           const tool={type:'web_search_20250305',name:'web_search',max_uses:5};
           if(restringido)tool.allowed_domains=Array.from(new Set(dominios));
           const rr=await fetch(WORKER,{method:'POST',headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({model:'claude-sonnet-4-5-20250929',max_tokens:3000,system:sistemaR,tools:[tool],messages:[{role:'user',content:userR}]})});
+            body:JSON.stringify({model:'claude-sonnet-5-5',max_tokens:3000,system:sistemaR,tools:[tool],messages:[{role:'user',content:userR}]})});
           const dr=await rr.json();
           let t='';const urls=[];
           (dr.content||[]).forEach(function(b){
@@ -5745,7 +5745,7 @@ window.generarMIPERIA=async function(empresaId){
         try{
           const respTarea=await fetch(WORKER,{method:'POST',headers:{'Content-Type':'application/json'},
             body:JSON.stringify({
-              model:'claude-haiku-4-5-20251001',
+              model:'claude-haiku-5-5',
               max_tokens:12000,
               system:'Genera JSON minificado entre ===JSON_INICIO=== y ===JSON_FIN===. Llaves cortas: pu ta ru ge fa ci re di pr co ve ni me rl pl mce pr2 co2 ve2. Una fila por cada peligro REAL y DISTINTO que aplique a la tarea (minimo 8, maximo 25; sin numero fijo, sin relleno, sin repetir peligros). Prioriza los peligros de PELIGROS TIPICOS DEL RUBRO que apliquen a la tarea. rl=ID(s) de la biblioteca legal separados por punto y coma, solo de la lista entregada. pl=jerarquia control 1-Eliminacion/2-Sustitucion/3-Ing/4-Admin/5-EPP. mce/pr2/co2/ve2=medida de control especial y reevaluacion especial del riesgo SOLO para personas trabajadoras especialmente sensibles cuando el prompt las indique y realmente apliquen a esa fila; si no, dejar esos 4 campos vacios (""). Sin texto fuera de los marcadores.',
               messages:[{role:'user',content:promptTarea}]
@@ -5818,7 +5818,7 @@ window.generarMIPERIA=async function(empresaId){
       const continuaResp=await fetch('https://dawn-fog-95d0.jermanperines.workers.dev',{
         method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({
-          model:'claude-haiku-4-5-20251001',max_tokens:4000,
+          model:'claude-haiku-5-5',max_tokens:4000,
           system:'Continua el JSON cortado. Responde SOLO con el JSON completo desde el principio entre ===JSON_INICIO=== y ===JSON_FIN===. Llaves cortas: pu ta ru ge fa ci re di pr co ve ni me.',
           messages:[{role:'user',content:'Tu JSON se corto aqui: "'+ultimos+'". Genera el JSON completo con SOLO 2 filas, minificado.'}]
         })
