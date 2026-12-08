@@ -1,0 +1,95 @@
+[
+  {
+    "id": "CAP-DS44-16",
+    "nombre": "Inducción / capacitación en prevención de riesgos laborales (curso base, mín. 8 h)",
+    "tipo": "transversal",
+    "riesgos": ["*"],
+    "requisitoLegalIds": ["DS44-16", "DS44-15"],
+    "prelacionSugerida": "4-Administrativo",
+    "resumen": "Capacitación obligatoria para toda persona trabajadora antes de iniciar labores (y repetida con la periodicidad del programa preventivo, no más de 2 años): factores de riesgo, efectos en la salud, medidas preventivas, prestaciones Ley 16.744, plan de emergencia, señalética y uso de extintores.",
+    "fuente": "https://previsionsocial.gob.cl/ds44-formulario/",
+    "verificado": true,
+    "nota": "Fuente: portal oficial de la Subsecretaría de Previsión Social para acceder al curso tipo del Art. 16 del DS 44/2024."
+  },
+  {
+    "id": "CAP-LEYKARIN",
+    "nombre": "Capacitación y sensibilización en prevención del acoso laboral, sexual y violencia en el trabajo (Ley Karin)",
+    "tipo": "transversal",
+    "riesgos": ["D1", "D3", "C1"],
+    "requisitoLegalIds": ["L21643-211A"],
+    "prelacionSugerida": "4-Administrativo",
+    "resumen": "La Ley 21.643 exige, además del protocolo de prevención, actividades de capacitación y sensibilización para todas las personas trabajadoras sobre acoso laboral, acoso sexual y violencia en el trabajo, bajo directrices de SUSESO.",
+    "fuente": "https://previsionsocial.gob.cl/ley-karin/",
+    "verificado": true,
+    "nota": "El código ISP asignado (D1/D3/C1) es criterio del sistema para fines de trazabilidad en la MIPER; no figura así en la ley."
+  },
+  {
+    "id": "CAP-DS44-19",
+    "nombre": "Capacitación y simulacro del plan de emergencias, catástrofes o desastres",
+    "tipo": "transversal",
+    "riesgos": ["J", "H1"],
+    "requisitoLegalIds": ["DS44-19"],
+    "prelacionSugerida": "4-Administrativo",
+    "resumen": "El plan de emergencias, catástrofes o desastres debe ser informado a las personas trabajadoras y ensayado al menos una vez al año mediante un simulacro que reproduzca una emergencia real (evacuación, roles de brigada, puntos de encuentro).",
+    "fuente": "https://www.bcn.cl/leychile/navegar?idNorma=1205298",
+    "verificado": true
+  },
+  {
+    "id": "CAP-R1",
+    "nombre": "Capacitación en manejo o manipulación manual de cargas",
+    "tipo": "especifica",
+    "riesgos": ["R1"],
+    "requisitoLegalIds": [],
+    "prelacionSugerida": "4-Administrativo",
+    "resumen": "Formación en técnicas correctas de levantamiento, transporte y manipulación manual de carga, factores de riesgo (peso, postura, frecuencia, distancia) y medidas de control, conforme a la Ley 20.001 y su reglamento (DS 63/2005) y a la Guía Técnica para la Evaluación y Control de los Riesgos Asociados al Manejo o Manipulación Manual de Carga.",
+    "fuente": "https://www.bcn.cl/leychile/navegar?idNorma=241855",
+    "verificado": true,
+    "nota": "No hay aún un artículo de DS44/Código del Trabajo específico de MMC cargado en la biblioteca legal; la obligación general de capacitar nace del Art. 16 del DS 44 (CAP-DS44-16) aplicada a este riesgo puntual."
+  },
+  {
+    "id": "CAP-A3",
+    "nombre": "Capacitación en trabajo seguro en altura física",
+    "tipo": "especifica",
+    "riesgos": ["A3"],
+    "requisitoLegalIds": [],
+    "prelacionSugerida": "4-Administrativo",
+    "resumen": "Formación en sistemas de detención de caídas (arnés, línea de vida, puntos de anclaje), inspección de equipos, procedimiento de rescate y condiciones de salud compatibles, antes de ejecutar trabajos en altura física igual o superior a 1,8 m.",
+    "fuente": "https://achs.cl/docs/librariesprovider2/empresa/01_caidas.pdf",
+    "verificado": true,
+    "nota": "Fuente: ficha técnica de la ACHS (organismo administrador Ley 16.744). No se encontró un artículo único y específico de DS 594 consolidado para trabajo en altura general; la obligación de informar/capacitar de todas formas nace del Art. 15/16 del DS 44 (CAP-DS44-16)."
+  },
+  {
+    "id": "CAP-F-ELEC",
+    "nombre": "Capacitación en riesgo eléctrico (trabajador calificado / no calificado)",
+    "tipo": "especifica",
+    "riesgos": ["F1", "F2", "F3", "F4"],
+    "requisitoLegalIds": [],
+    "prelacionSugerida": "4-Administrativo",
+    "resumen": "Formación diferenciada según el Reglamento de Seguridad de las Instalaciones de Consumo de Energía Eléctrica (DS 8/2019, Ministerio de Energía) y sus Pliegos Técnicos RIC: reconocimiento de riesgos de contacto directo/indirecto, condición eléctricamente segura, uso de EPP dieléctrico y procedimientos de bloqueo (LOTO).",
+    "fuente": "https://www.bcn.cl/leychile/navegar?idNorma=1143069",
+    "verificado": true
+  },
+  {
+    "id": "CAP-Q1",
+    "nombre": "Capacitación en manejo postexposición laboral a sangre y fluidos corporales (bioseguridad)",
+    "tipo": "especifica",
+    "riesgos": ["Q1"],
+    "requisitoLegalIds": [],
+    "prelacionSugerida": "4-Administrativo",
+    "resumen": "Formación en precauciones estándar, uso de EPP, manejo de cortopunzantes y procedimiento a seguir ante un accidente con exposición a sangre o fluidos corporales (profilaxis post-exposición, notificación DIAT), conforme a la Norma Técnica N°232 del MINSAL.",
+    "fuente": "https://www.diariooficial.interior.gob.cl/publicaciones/2023/04/26/43536/01/2304798.pdf",
+    "verificado": true
+  },
+  {
+    "id": "CAP-P1",
+    "nombre": "Capacitación en protección auditiva (PREXOR)",
+    "tipo": "especifica",
+    "riesgos": ["P1"],
+    "requisitoLegalIds": [],
+    "prelacionSugerida": "4-Administrativo",
+    "resumen": "Formación sobre riesgo de hipoacusia ocupacional, uso correcto y permanente de protectores auditivos, y alcance del Protocolo de Exposición Ocupacional a Ruido (PREXOR), conforme al DS 594/1999 Arts. 70 a 82 y su instructivo de aplicación.",
+    "fuente": "https://achs.cl/docs/librariesprovider2/noticia/manual-empresa-prexor.pdf",
+    "verificado": true,
+    "nota": "Fuente: manual de implementación de la ACHS (organismo administrador). La base legal primaria es el DS 594/1999 Arts. 70-82 (PREXOR, Ministerio de Salud)."
+  }
+]
