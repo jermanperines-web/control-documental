@@ -106,7 +106,7 @@ function renderC() {
     .map((c) => {
       const x = Object.values(A).filter((a) => a.contratista_id === c._id);
       return `<tr><td><b>${esc(c.nombre)}</b></td><td class="date">${esc(c.rut)}</td><td>${esc(c.mandante)}</td><td>${esc(c.contacto)}${c.correo ? `<small style="display:block;color:var(--mute)">${esc(c.correo)}</small>` : ""}</td><td>${esc(c.acreditacion)}</td><td class="n">${x.filter(isOpen).length}</td><td class="n">${x.filter(isLate).length}</td>
-  <td class="acts"><button data-ver="${c._id}">Ver actividades</button> <button data-edc="${c._id}">Editar</button> <button data-rmc="${c._id}">Borrar</button></td></tr>`;
+  <td class="acts"><button data-ver="${c._id}">Ver perfil</button> <button data-edc="${c._id}">Editar</button> <button data-rmc="${c._id}">Borrar</button></td></tr>`;
     })
     .join("")}</tbody></table>`;
 }
@@ -125,15 +125,15 @@ const setDet = () => {
 };
 $("aT").addEventListener("change", setDet);
 
-let editA = null, editC = null;
-function openA(a) {
+let editA = null, editC = null, profileId = null;
+function openA(a, presetC) {
   if (!Object.keys(C).length) { flash("Primero agrega un contratista"); openC(); return; }
   editA = a || null;
   $("aErr").textContent = "";
   $("dAt").textContent = a ? "Editar actividad" : "Nueva actividad";
   $("aC").innerHTML = Object.values(C).sort((x, y) => x.nombre.localeCompare(y.nombre)).map((c) => `<option value="${c._id}">${esc(c.nombre)}</option>`).join("");
   $("aT").value = a?.tipo || "rev"; setDet();
-  $("aC").value = a?.contratista_id || $("fC").value || $("aC").options[0]?.value || "";
+  $("aC").value = a?.contratista_id || presetC || $("fC").value || $("aC").options[0]?.value || "";
   $("aD").value = a?.descripcion || "";
   $("aF").value = a?.fecha || today();
   $("aE").value = a?.estado || "Pendiente";
@@ -148,6 +148,33 @@ function openC(c) {
   $("cN").value = c?.nombre || ""; $("cR").value = c?.rut || ""; $("cM").value = c?.mandante || "";
   $("cP").value = c?.contacto || ""; $("cE").value = c?.correo || ""; $("cA").value = c?.acreditacion || "En proceso";
   $("dC").showModal(); $("cN").focus();
+}
+
+function openP(c) {
+  if (!c) return;
+  profileId = c._id;
+  $("pNombre").textContent = c.nombre;
+  $("pRut").textContent = c.rut || "—";
+  $("pMandante").textContent = c.mandante || "—";
+  $("pContacto").textContent = c.contacto || "—";
+  $("pCorreo").textContent = c.correo || "";
+  $("pAcred").textContent = c.acreditacion || "—";
+  const rows = Object.values(A).filter((a) => a.contratista_id === c._id).sort((a, b) => (b.fecha || "").localeCompare(a.fecha || ""));
+  $("pOpen").textContent = rows.filter(isOpen).length;
+  $("pLate").textContent = rows.filter(isLate).length;
+  $("pDone").textContent = rows.filter((a) => a.estado === "Completada").length;
+  $("pList").innerHTML = rows.length
+    ? `<table class="stack"><thead><tr><th>Fecha</th><th>Tipo</th><th>Descripción</th><th>Estado</th></tr></thead><tbody>${rows
+        .map(
+          (a) => `<tr>
+  <td class="date">${esc(fmt(a.fecha))}${isLate(a) ? '<span class="late">Vencida</span>' : ""}</td>
+  <td><span class="tipo">${esc(tipoN(a.tipo))}</span></td>
+  <td class="desc">${esc(a.descripcion)}${a.detalle ? `<small>${esc(tipoDet(a.tipo))}: ${esc(a.detalle)}</small>` : ""}${a.notas ? `<small>${esc(a.notas)}</small>` : ""}</td>
+  <td>${esc(a.estado)}</td></tr>`
+        )
+        .join("")}</tbody></table>`
+    : `<p class="sub">Aún no hay actividades registradas para este contratista.</p>`;
+  $("dP").showModal();
 }
 
 function finFor(estado, fechaFinActual, fecha) {
@@ -183,6 +210,9 @@ $("fmC").addEventListener("submit", async (e) => {
 document.querySelectorAll("[data-close]").forEach((b) => (b.onclick = () => b.closest("dialog").close()));
 $("bNewA").onclick = () => openA();
 $("bNewC").onclick = () => openC();
+$("pNewA").onclick = () => { $("dP").close(); openA(null, profileId); };
+$("pEdit").onclick = () => { $("dP").close(); openC(C[profileId]); };
+$("pSeeAll").onclick = () => { $("dP").close(); tab("a"); $("fC").value = profileId; renderA(); };
 
 function tab(v) {
   const m = { a: ["tA", "vA"], c: ["tC", "vC"], r: ["tR", "vR"] };
@@ -201,7 +231,7 @@ document.body.addEventListener("click", async (e) => {
     return;
   }
   if (d.edc) return openC(C[d.edc]);
-  if (d.ver) { tab("a"); $("fC").value = d.ver; renderA(); return; }
+  if (d.ver) return openP(C[d.ver]);
   if (d.rmc) {
     const n = Object.values(A).filter((a) => a.contratista_id === d.rmc).length;
     if (n) { flash(`No se puede borrar: tiene ${n} actividad${n > 1 ? "es" : ""} registrada${n > 1 ? "s" : ""}.`); return; }
