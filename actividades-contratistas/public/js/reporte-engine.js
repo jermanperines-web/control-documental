@@ -126,12 +126,15 @@ export function computeAgregados({ contratistas, docTrab, docEmp }) {
       const r = cumpl(w.docs, TRAB_KEYS);
       trabVig += r.vig; trabApl += r.apl;
       if (r.pct === 100) trab100++; else if (r.pct === 0) trab0++; else if (r.pct != null) trabParcial++;
+      // bandasTrab bucketea cada TRABAJADOR individual por su propio %, no la empresa
+      // (el título del gráfico dice "— N trabajadores", así que las barras deben sumar
+      // el total de trabajadores, no el total de empresas).
+      bandasTrab[BANDA_KEY[semaforo(r.pct)[0]]]++;
     });
     const trabPct = trabApl ? Math.round((trabVig / trabApl) * 100) : null;
     gEmpVig += re.vig; gEmpApl += re.apl; gTrabVig += trabVig; gTrabApl += trabApl;
     g100 += trab100; gParcial += trabParcial; g0 += trab0;
     bandasEmp[BANDA_KEY[semaforo(re.pct)[0]]]++;
-    bandasTrab[BANDA_KEY[semaforo(trabPct)[0]]]++;
     empresas[c._id] = {
       nombre: c.nombre,
       empVig: re.vig, empApl: re.apl, empPct: re.pct,

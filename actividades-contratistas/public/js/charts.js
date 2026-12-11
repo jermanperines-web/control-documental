@@ -64,6 +64,22 @@ export function cfgRankingEmpresa(agregados, { onClick } = {}) {
     meta: { rows },
   };
 }
+export function cfgRankingTrabajadores(agregados, { onClick } = {}) {
+  const rows = Object.entries(agregados.empresas)
+    .map(([id, e]) => ({ id, nombre: e.nombre, pct: e.trabPct }))
+    .sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1));
+  return {
+    type: "bar",
+    data: { labels: rows.map((r) => r.nombre), datasets: [{ data: rows.map((r) => r.pct ?? 0), backgroundColor: rows.map((r) => colorBanda(r.pct)) }] },
+    options: {
+      indexAxis: "y",
+      scales: { x: { min: 0, max: 100, title: { display: true, text: "% cumplimiento doc. trabajadores" } } },
+      plugins: { title: titulo("Cumplimiento documental por trabajador, agregado por empresa"), legend: { display: false } },
+      onClick: onClick ? (evt, els) => { if (els.length) onClick(rows[els[0].index].id); } : undefined,
+    },
+    meta: { rows },
+  };
+}
 export function cfgVolumenTrabajadores(agregados, { onClick } = {}) {
   const rows = Object.entries(agregados.empresas)
     .map(([id, e]) => ({ id, nombre: e.nombre, vig: e.trabVig, falt: Math.max(0, e.trabApl - e.trabVig) }))
@@ -103,7 +119,8 @@ export function cfgComposicionDotacion(agregados, { onClick } = {}) {
       ],
     },
     options: {
-      scales: { x: { stacked: true, ticks: { autoSkip: false } }, y: { stacked: true, title: { display: true, text: "N° trabajadores" } } },
+      indexAxis: "y",
+      scales: { x: { stacked: true, title: { display: true, text: "N° trabajadores" } }, y: { stacked: true } },
       plugins: { title: titulo("Composición de la dotación por estado de acreditación"), legend: { display: true } },
       onClick: onClick ? (evt, els) => { if (els.length) onClick(rows[els[0].index].id); } : undefined,
     },
