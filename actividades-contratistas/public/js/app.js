@@ -1,5 +1,5 @@
 import {
-  auth, db, onAuthStateChanged, signOut, checkAdminAccess,
+  auth, db, onAuthStateChanged, signOut,
   collection, onSnapshot, fbSave, fbDelete, newId,
 } from "/js/firebase-init.js";
 
@@ -263,9 +263,7 @@ else if (location.hash === "#reporte") tab("r");
 
 onAuthStateChanged(auth, async (user) => {
   if (!user) { location.href = "/login.html"; return; }
-  const perfil = await checkAdminAccess(user.uid);
-  if (!perfil) { await signOut(auth); location.href = "/login.html"; return; }
-  $("whoName").textContent = perfil.nombre || user.email;
+  $("whoName").textContent = user.email;
 
   if (unsubC) unsubC();
   if (unsubA) unsubA();

@@ -1,6 +1,5 @@
 {
   "hosting": {
-    "site": "gv-actividades",
     "public": "public",
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"]
   }

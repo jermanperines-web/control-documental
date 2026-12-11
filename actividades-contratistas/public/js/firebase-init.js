@@ -1,7 +1,7 @@
-// Mismo proyecto Firebase que el Sistema de Control Documental (control-documental-e19e0),
-// en colecciones nuevas y separadas ("gv_contratistas", "gv_actividades") para no tocar
-// los datos de ese sistema. El acceso a esta app exige que tu cuenta tenga rol "admin"
-// en la colección "usuarios" (la misma que usa el Sistema de Control Documental).
+// Proyecto Firebase propio y separado para esta app ("actividades-contratistas"):
+// no comparte nada con el Sistema de Control Documental. El acceso lo controla
+// Firebase Authentication: solo entran las cuentas que crees a mano en
+// Firebase Console → Authentication → Users.
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
   getFirestore, collection, doc, setDoc, getDoc, getDocs, deleteDoc, onSnapshot,
@@ -11,12 +11,12 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyARX_p5OPlsCSuS_iscsvIt34NQATwMftc",
-  authDomain: "control-documental-e19e0.firebaseapp.com",
-  projectId: "control-documental-e19e0",
-  storageBucket: "control-documental-e19e0.firebasestorage.app",
-  messagingSenderId: "957236629451",
-  appId: "1:957236629451:web:6fbd356c6ce4c72adfb04e",
+  apiKey: "AIzaSyCg4GbujQgV5QO3GChNtMENsIBMby3V4Nw",
+  authDomain: "actividades-contratistas.firebaseapp.com",
+  projectId: "actividades-contratistas",
+  storageBucket: "actividades-contratistas.firebasestorage.app",
+  messagingSenderId: "697637701482",
+  appId: "1:697637701482:web:b944ed6d525689d625c713",
 };
 
 export const app = initializeApp(firebaseConfig);
@@ -44,12 +44,4 @@ export async function fbGet(coleccion, id) {
 }
 export function newId(coleccion) {
   return doc(collection(db, coleccion)).id;
-}
-
-// Verifica que el uid tenga rol "admin" y esté activo en la colección "usuarios"
-// (la misma que usa el Sistema de Control Documental: ahí se da o quita acceso).
-export async function checkAdminAccess(uid) {
-  const perfil = await fbGet("usuarios", uid);
-  if (!perfil || perfil.activo === false || perfil.rol !== "admin") return null;
-  return perfil;
 }
