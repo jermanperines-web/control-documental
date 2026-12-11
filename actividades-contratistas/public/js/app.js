@@ -8,11 +8,27 @@ const COL_A = "gv_actividades";
 
 const TIPOS = [
   ["rev", "Revisión de documentos", "N.º de documentos"],
-  ["gen", "Generación de documentos", "Documento a generar"],
+  ["gen", "Generación de documentos", "Documento generado"],
   ["reu", "Reunión de seguimiento", "Modalidad o lugar"],
   ["cap", "Capacitación Tazki", "N.º de asistentes"],
+  ["reu_sem", "Reunión semanal de avances", "Temas tratados"],
+  ["rep_tazki", "Reporte estado documental Tazki", "Resumen enviado"],
 ];
 const ESTADOS = ["Pendiente", "En curso", "Con observaciones", "Completada"];
+const DOC_GEN = [
+  "Reglamento Interno de Higiene y Seguridad (RIOHS)",
+  "Política SST",
+  "Programa de prevención de riesgos",
+  "Programa anual de capacitación",
+  "Procedimientos de trabajo seguro para actividades a subcontratar",
+  "Difusión de Procedimientos de trabajo seguro",
+  "Matriz de Evaluación y control de Riesgos de Salud y Seguridad Laboral",
+  "Difusión Matriz de Evaluación y control de Riesgos",
+  "Listado elementos de protección personal por cargo",
+  "Listado Equipos y Maquinarias a utilizar",
+  "Organigrama",
+  "Otro",
+];
 const $ = (id) => document.getElementById(id);
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -118,15 +134,15 @@ function renderC() {
     .join("")}</tbody></table>`;
 }
 
-const TIPO_COLOR = { rev: "var(--v1)", gen: "var(--v2)", reu: "var(--v3)", cap: "var(--v4)" };
+const TIPO_COLOR = { rev: "var(--v1)", gen: "var(--v2)", reu: "var(--v3)", cap: "var(--v4)", reu_sem: "var(--v5)", rep_tazki: "var(--v6)" };
 const ESTADO_COLOR = { Pendiente: "var(--axis)", "En curso": "var(--blue)", "Con observaciones": "var(--amb)", Completada: "var(--g)" };
-function srow(label, value, max, color, pct) {
-  return `<div class="srow"><span class="sl">${esc(label)}</span><span class="strack"><i style="width:${max ? (value / max) * 100 : 0}%;background:${color}"></i></span><span class="sv">${value}${pct != null ? ` <small>(${pct}%)</small>` : ""}</span></div>`;
+function srow(label, value, max, color, pct, wide) {
+  return `<div class="srow${wide ? " wide" : ""}"><span class="sl">${esc(label)}</span><span class="strack"><i style="width:${max ? (value / max) * 100 : 0}%;background:${color}"></i></span><span class="sv">${value}${pct != null ? ` <small>(${pct}%)</small>` : ""}</span></div>`;
 }
 function renderStats() {
   const all = Object.values(A);
   if (!all.length) {
-    ["stTipo", "stEstado", "stTop", "stMes", "stRank"].forEach((id) => ($(id).innerHTML = `<p class="empty">Aún no hay actividades registradas.</p>`));
+    ["stTipo", "stEstado", "stTop", "stMes", "stRank", "stDocs"].forEach((id) => ($(id).innerHTML = `<p class="empty">Aún no hay actividades registradas.</p>`));
     $("stYear").innerHTML = "";
     return;
   }
@@ -165,8 +181,17 @@ function renderRank() {
   const rank = TIPOS.map(([k, n]) => [n, rows.filter((a) => a.tipo === k).length, TIPO_COLOR[k]]).sort((a, b) => b[1] - a[1]);
   const maxRank = Math.max(1, ...rank.map((x) => x[1]));
   $("stRank").innerHTML = total
-    ? rank.map(([n, v, c], i) => srow(`${i + 1}. ${n}`, v, maxRank, c, Math.round((v / total) * 100))).join("")
+    ? rank.map(([n, v, c], i) => srow(`${i + 1}. ${n}`, v, maxRank, c, Math.round((v / total) * 100), true)).join("")
     : `<p class="empty">No hay actividades registradas en ${esc(year)}.</p>`;
+
+  const gens = Object.values(A).filter((a) => a.tipo === "gen" && a.detalle);
+  const porDoc = {};
+  gens.forEach((a) => { porDoc[a.detalle] = (porDoc[a.detalle] || 0) + 1; });
+  const docRank = Object.entries(porDoc).sort((a, b) => b[1] - a[1]);
+  const maxDoc = Math.max(1, ...docRank.map((x) => x[1]));
+  $("stDocs").innerHTML = docRank.length
+    ? docRank.map(([n, v], i) => srow(`${i + 1}. ${n}`, v, maxDoc, "var(--v2)", null, true)).join("")
+    : `<p class="empty">Aún no hay actividades de "Generación de documentos" con un documento elegido.</p>`;
 }
 $("stYear").addEventListener("change", renderRank);
 
@@ -178,12 +203,17 @@ $("aT").innerHTML = TIPOS.map((t) => `<option value="${t[0]}">${t[1]}</option>`)
 $("aE").innerHTML = ESTADOS.map((e) => `<option>${e}</option>`).join("");
 ["fQ", "fT", "fE", "fC", "fDesde", "fHasta"].forEach((i) => $(i).addEventListener("input", renderA));
 $("fClear").onclick = () => { $("fDesde").value = ""; $("fHasta").value = ""; renderA(); };
+function getDet() { return ($("aT").value === "gen" ? $("aXs") : $("aX")).value.trim(); }
+function setDetVal(v) { if ($("aT").value === "gen") { if (v && ![...$("aXs").options].some((o) => o.value === v)) $("aXs").innerHTML += `<option>${esc(v)}</option>`; $("aXs").value = v || DOC_GEN[0]; } else { $("aX").value = v || ""; } }
 const setDet = () => {
   const t = TIPOS.find((t) => t[0] === $("aT").value);
   $("aXl").firstChild.textContent = t[2];
-  $("aX").type = t[0] === "cap" || t[0] === "rev" ? "number" : "text";
+  const isGen = t[0] === "gen";
+  $("aX").hidden = isGen; $("aXs").hidden = !isGen;
+  if (isGen) $("aXs").innerHTML = DOC_GEN.map((d) => `<option>${esc(d)}</option>`).join("");
+  else $("aX").type = t[0] === "cap" || t[0] === "rev" ? "number" : "text";
 };
-$("aT").addEventListener("change", setDet);
+$("aT").addEventListener("change", () => { setDet(); setDetVal(""); });
 
 let editA = null, editC = null, profileId = null;
 function openA(a, presetC) {
@@ -192,12 +222,11 @@ function openA(a, presetC) {
   $("aErr").textContent = "";
   $("dAt").textContent = a ? "Editar actividad" : "Nueva actividad";
   $("aC").innerHTML = Object.values(C).sort((x, y) => x.nombre.localeCompare(y.nombre)).map((c) => `<option value="${c._id}">${esc(c.nombre)}</option>`).join("");
-  $("aT").value = a?.tipo || "rev"; setDet();
+  $("aT").value = a?.tipo || "rev"; setDet(); setDetVal(a?.detalle || "");
   $("aC").value = a?.contratista_id || presetC || $("fC").value || $("aC").options[0]?.value || "";
   $("aD").value = a?.descripcion || "";
   $("aF").value = a?.fecha || today();
   $("aE").value = a?.estado || "Pendiente";
-  $("aX").value = a?.detalle || "";
   $("aN").value = a?.notas || "";
   $("dA").showModal(); $("aD").focus();
 }
@@ -249,7 +278,7 @@ $("fmA").addEventListener("submit", async (e) => {
   const id = editA?._id || newId(COL_A);
   const fecha_fin = finFor(estado, editA?.fecha_fin, fecha);
   try {
-    await fbSave(COL_A, id, { tipo, contratista_id, descripcion, fecha, estado, detalle: $("aX").value.trim(), notas: $("aN").value.trim(), fecha_fin });
+    await fbSave(COL_A, id, { tipo, contratista_id, descripcion, fecha, estado, detalle: getDet(), notas: $("aN").value.trim(), fecha_fin });
     $("dA").close();
     flash(editA ? "Actividad actualizada" : "Actividad registrada");
   } catch (err) { $("aErr").textContent = "No se pudo guardar: " + err.message; }

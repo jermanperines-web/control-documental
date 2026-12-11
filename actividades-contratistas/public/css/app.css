@@ -57,6 +57,8 @@ dialog form{padding:22px;display:grid;gap:12px}
 .stats .empty{color:var(--mute);font-size:14px}
 .srow{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) 3.4em;gap:10px;align-items:center;font-size:14px;margin:7px 0}
 .srow .sl{color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srow.wide{grid-template-columns:minmax(0,24em) minmax(0,1fr) 3.4em}
+.srow.wide .sl{white-space:normal}
 .strack{height:12px;border-radius:999px;background:var(--line);overflow:hidden}
 .strack i{display:block;height:100%;border-radius:999px}
 .sv{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}

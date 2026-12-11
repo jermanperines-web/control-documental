@@ -58,6 +58,10 @@
         <h3>Ranking anual de actividades <select id="stYear" aria-label="Año" style="min-height:32px;margin-inline-start:8px"></select></h3>
         <div id="stRank"></div>
       </div>
+      <div class="card" style="grid-column:1/-1">
+        <h3>Documentos generados (ranking)</h3>
+        <div id="stDocs"></div>
+      </div>
     </div>
   </section>
 
@@ -74,7 +78,7 @@
   <div class="two"><label>Tipo<select id="aT" required></select></label><label>Contratista<select id="aC" required></select></label></div>
   <label>Descripción<input id="aD" required maxlength="160" placeholder="Ej.: Revisión carpeta de arranque"></label>
   <div class="two"><label>Fecha<input id="aF" type="date" required></label><label>Estado<select id="aE"></select></label></div>
-  <label id="aXl">Detalle<input id="aX" maxlength="120"></label>
+  <label id="aXl">Detalle<input id="aX" maxlength="120"><select id="aXs" hidden></select></label>
   <label>Notas y acuerdos<textarea id="aN" rows="3" maxlength="1000"></textarea></label>
   <p class="err" id="aErr" role="alert"></p>
   <div class="row"><button type="button" data-close>Cancelar</button><button class="pri" type="submit">Guardar</button></div>
