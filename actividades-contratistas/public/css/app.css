@@ -69,6 +69,10 @@ dialog form{padding:22px;display:grid;gap:12px}
 .legend{display:flex;flex-wrap:wrap;gap:10px 16px;margin-top:10px;font-size:13px;color:var(--mute)}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.docgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;max-height:52vh;overflow:auto;padding:4px 2px;margin:4px 0}
+.docrow{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+.docrow select{min-height:40px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card);color:var(--ink);font-size:13px}
+.docbadge{display:inline-block;font-size:12px;font-weight:600;color:#fff;padding:3px 9px;border-radius:999px;white-space:nowrap}
 @media(max-width:820px){.hero .wrap{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:700px){.rk{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.two{grid-template-columns:minmax(0,1fr)}.kpis b{font-size:22px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
