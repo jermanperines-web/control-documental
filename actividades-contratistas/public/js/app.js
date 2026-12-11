@@ -148,7 +148,7 @@ function srow(label, value, max, color, pct, wide) {
 function renderStats() {
   const all = Object.values(A);
   if (!all.length) {
-    ["stTipo", "stEstado", "stTop", "stMes", "stRank", "stDocs"].forEach((id) => ($(id).innerHTML = `<p class="empty">Aún no hay actividades registradas.</p>`));
+    ["stTipo", "stEstado", "stTop", "stMes", "stRank", "stPlazo", "stDocs"].forEach((id) => ($(id).innerHTML = `<p class="empty">Aún no hay actividades registradas.</p>`));
     $("stYear").innerHTML = "";
     return;
   }
@@ -189,6 +189,30 @@ function renderRank() {
   $("stRank").innerHTML = total
     ? rank.map(([n, v, c], i) => srow(`${i + 1}. ${n}`, v, maxRank, c, Math.round((v / total) * 100), true)).join("")
     : `<p class="empty">No hay actividades registradas en ${esc(year)}.</p>`;
+
+  // A tiempo = completada con fecha_fin <= fecha (programada). Usa el año elegido arriba.
+  $("stPlazoY").textContent = year ? `(${year}, según fecha programada)` : "";
+  const comp = rows.filter((a) => a.estado === "Completada" && a.fecha && a.fecha_fin);
+  const okN = comp.filter((a) => a.fecha_fin <= a.fecha).length;
+  const tardeN = comp.length - okN;
+  const vencN = rows.filter(isLate).length;
+  const PLAZO_META = 80;
+  const pctOk = comp.length ? Math.round((okN / comp.length) * 100) : 0;
+  const colPct = (p) => (p >= PLAZO_META ? "var(--g)" : "var(--red)");
+  const porTipo = TIPOS.map(([k, n]) => {
+    const c = comp.filter((a) => a.tipo === k);
+    const ok = c.filter((a) => a.fecha_fin <= a.fecha).length;
+    return [n, ok, c.length];
+  }).filter((x) => x[2]).sort((a, b) => b[1] / b[2] - a[1] / a[2]);
+  $("stPlazo").innerHTML = comp.length || vencN
+    ? `<div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));margin-bottom:12px">
+  <div><b style="color:${comp.length ? colPct(pctOk) : "inherit"}">${comp.length ? pctOk + "%" : "—"}</b><span>a tiempo</span></div>
+  <div><b>${okN}</b><span>completadas a tiempo</span></div>
+  <div><b style="color:${tardeN ? "var(--red)" : "inherit"}">${tardeN}</b><span>completadas fuera de plazo</span></div>
+  <div><b style="color:${vencN ? "var(--red)" : "inherit"}">${vencN}</b><span>vencidas sin completar</span></div>
+</div>${porTipo.map(([n, ok, t]) => { const p = Math.round((ok / t) * 100); return `<div class="srow wide"><span class="sl">${esc(n)} <small>(${ok} de ${t})</small></span><span class="strack"><i style="width:${p}%;background:${colPct(p)}"></i></span><span class="sv">${p}%</span></div>`; }).join("")}
+<p class="empty" style="margin:10px 0 0">En rojo: bajo ${PLAZO_META}% a tiempo, o actividades atrasadas.</p>`
+    : `<p class="empty">No hay actividades completadas ni vencidas en ${esc(year)}.</p>`;
 
   const gens = Object.values(A).filter((a) => a.tipo === "gen" && a.detalle);
   const porDoc = {};
