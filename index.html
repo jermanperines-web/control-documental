@@ -10,7 +10,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import { getFirestore, collection, addDoc, deleteDoc, doc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getFirestore, collection, addDoc, deleteDoc, doc, setDoc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
   const firebaseConfig = {
     apiKey: "AIzaSyDaIRzf5XLGIfDzf8AzlrHMXc-PvRQDgEg",
     authDomain: "registro-eventos-iglesia.firebaseapp.com",
@@ -31,6 +31,24 @@
       try { await deleteDoc(doc(db, COL, fbId)); return true; }
       catch(e) { return false; }
     },
+    async saveRec(year, obj) {
+      try { await setDoc(doc(db, "recorrido", String(year)), { json: JSON.stringify(obj), ts: Date.now() }); return true; }
+      catch(e) { return false; }
+    },
+    listenRec(callback) {
+      return onSnapshot(collection(db, "recorrido"), snap => {
+        const out = {};
+        snap.forEach(d => { try { out[d.id] = JSON.parse(d.data().json || '{}'); } catch(e) {} });
+        callback(out, snap.metadata.hasPendingWrites);
+      }, () => callback(null, false));
+    },
+    async saveCfg(obj) {
+      try { await setDoc(doc(db, "config", "claves"), { ...obj, ts: Date.now() }); return true; }
+      catch(e) { return false; }
+    },
+    listenCfg(callback) {
+      return onSnapshot(doc(db, "config", "claves"), d => callback(d.exists() ? d.data() : null), () => callback(null));
+    },
     listen(callback) {
       const q = query(collection(db, COL), orderBy("ts","asc"));
       return onSnapshot(q, snap => {
@@ -41,6 +59,7 @@
     }
   };
   document.addEventListener('DOMContentLoaded', () => {
+    if (typeof window.initCloudExtras === 'function') window.initCloudExtras();
     window._fb.listen(data => {
       window.records = data;
       localStorage.setItem('sre_records', JSON.stringify(data));
@@ -398,7 +417,7 @@
     <main class="admin-main">
 
       <div id="tab-registros" class="admin-tab active">
-        <div class="admin-section-title">📊 Registros <span id="year-label-reg"></span></div>
+        <div class="admin-section-title">📊 Registros <button class="btn btn-secondary" style="padding:0.2rem 0.7rem" onclick="changeFilterYear(-1)">◀</button> <span id="year-label-reg"></span> <button class="btn btn-secondary" style="padding:0.2rem 0.7rem" onclick="changeFilterYear(1)">▶</button></div>
         <div class="toolbar">
           <span class="toolbar-label">Descargar:</span>
           <button class="btn btn-xlsx" onclick="exportXLSX()">📗 XLSX</button>
@@ -741,6 +760,7 @@
           </select>
           <button class="btn btn-secondary" onclick="addRecYear()">+ Nuevo año</button>
           <button class="btn btn-primary" onclick="saveRecorrido()">💾 Guardar</button>
+          <span id="rec-status" style="font-size:0.78rem;color:var(--text-muted)"></span>
           <button class="btn btn-xlsx" onclick="exportRecorrido()">📗 Exportar Excel</button>
         </div>
 
@@ -792,7 +812,7 @@
 <div class="toast" id="toast"><span class="toast-icon" id="toast-icon"></span><span class="toast-msg" id="toast-msg"></span></div>
 
 <script>
-let records = JSON.parse(localStorage.getItem('sre_records')||'[]');
+var records = JSON.parse(localStorage.getItem('sre_records')||'[]');
 let adminPass = localStorage.getItem('sre_pass')||'admin123';
 let configKey = localStorage.getItem('sre_config_key')||'config2024';
 let calYear = new Date().getFullYear();
@@ -813,13 +833,22 @@ function showScreen(name){
 }
 
 function showAdminLogin(){showScreen('admin-login');document.getElementById('admin-pass').value='';}
-function checkAdminPass(){
-  if(document.getElementById('admin-pass').value===adminPass){showScreen('admin');refreshAdmin();logAccion('acceso','Acceso al panel de administrador');}
+let cloudCfg = null;
+async function sha(t){
+  try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}
+  catch(e){return null;}
+}
+async function checkPass(input,hashField,plain){
+  if(cloudCfg&&cloudCfg[hashField]){const h=await sha(input);return h===cloudCfg[hashField];}
+  return input===plain;
+}
+async function checkAdminPass(){
+  if(await checkPass(document.getElementById('admin-pass').value,'passHash',adminPass)){showScreen('admin');refreshAdmin();logAccion('acceso','Acceso al panel de administrador');}
   else toast('error','❌','Contraseña incorrecta');
 }
 
-function unlockConfig(){
-  if(document.getElementById('config-key-input').value===configKey){
+async function unlockConfig(){
+  if(await checkPass(document.getElementById('config-key-input').value,'keyHash',configKey)){
     document.getElementById('config-lock-panel').style.display='none';
     document.getElementById('config-content').style.display='block';
     document.getElementById('config-key-input').value='';
@@ -831,6 +860,14 @@ function lockConfig(){
   document.getElementById('config-content').style.display='none';
   toast('info','🔒','Configuración bloqueada');
 }
+async function syncClaves(o){
+  if(!window._fb||!window._fb.saveCfg)return;
+  const h=await sha(o._plain);if(!h)return;
+  const cfg=Object.assign({},cloudCfg||{});delete cfg.ts;cfg[o.field]=h;
+  const ok=await window._fb.saveCfg(cfg);
+  if(ok)cloudCfg=cfg;
+  else toast('error','⚠️','No se pudo guardar la clave en la nube (solo en este dispositivo)');
+}
 function changeConfigKey(){
   const nk=document.getElementById('new-config-key').value;
   const ck=document.getElementById('confirm-config-key').value;
@@ -838,6 +875,7 @@ function changeConfigKey(){
   if(nk!==ck){toast('error','⚠️','Las claves no coinciden');return;}
   if(nk.length<4){toast('error','⚠️','Mínimo 4 caracteres');return;}
   configKey=nk; localStorage.setItem('sre_config_key',nk);
+  syncClaves({keyHash:null,_plain:nk,field:'keyHash'});
   document.getElementById('new-config-key').value='';
   document.getElementById('confirm-config-key').value='';
   toast('success','🔐','Clave de configuración actualizada');
@@ -1085,12 +1123,15 @@ function changePassword(){
   if(np!==cp){toast('error','⚠️','No coinciden');return;}
   if(np.length<4){toast('error','⚠️','Mínimo 4 caracteres');return;}
   adminPass=np;localStorage.setItem('sre_pass',np);
+  syncClaves({_plain:np,field:'passHash'});
   document.getElementById('new-pass').value='';document.getElementById('confirm-pass').value='';
   toast('success','🔑','Contraseña actualizada');
 }
 
-function resetYear(){
+async function resetYear(){
   if(!confirm(`¿Eliminar TODOS los registros del año ${filterYear}? Esta acción NO se puede deshacer.`))return;
+  const del=records.filter(r=>r.fecha&&r.fecha.startsWith(String(filterYear)));
+  if(window._fb)for(const r of del){if(r._fbId)await window._fb.remove(r._fbId);}
   records=records.filter(r=>!r.fecha||!r.fecha.startsWith(String(filterYear)));
   save();renderTable();renderCalendar();renderStats();
   toast('success','🔄',`Registros del año ${filterYear} eliminados`);
@@ -1098,14 +1139,29 @@ function resetYear(){
 
 function checkYearReset(){
   const last=localStorage.getItem('sre_last_year');
-  const thisYear=String(new Date().getFullYear());
-  if(last&&last!==thisYear){
-    localStorage.setItem('sre_archived_'+last,JSON.stringify(records.filter(r=>r.fecha&&r.fecha.startsWith(last))));
-    records=records.filter(r=>!r.fecha||!r.fecha.startsWith(last));
-    save();toast('info','📅',`Datos de ${last} archivados automáticamente`);
+  const thisYear=new Date().getFullYear();
+  filterYear=thisYear;calYear=thisYear;
+  if(last&&last!==String(thisYear)){
+    toast('info','📅',`¡Feliz ${thisYear}! Año nuevo iniciado en limpio. Los datos de ${last} quedan archivados.`);
   }
-  localStorage.setItem('sre_last_year',thisYear);
+  localStorage.setItem('sre_last_year',String(thisYear));
 }
+function changeFilterYear(d){
+  filterYear+=d;
+  document.getElementById('year-label-reg').textContent=filterYear;
+  document.getElementById('year-label-stats').textContent=filterYear;
+  renderTable();renderStats();
+}
+// Si la app queda abierta al cambiar de año, reinicia la vista sola
+setInterval(()=>{
+  const ny=new Date().getFullYear();
+  if(localStorage.getItem('sre_last_year')!==String(ny)){
+    checkYearReset();
+    if(typeof refreshAdmin==='function'){try{refreshAdmin();}catch(e){}}
+    const sel=document.getElementById('rec-year');
+    if(sel){initRecYears();loadRecorrido();}
+  }
+},60000);
 
 function toast(type,icon,msg){
   const t=document.getElementById('toast');
@@ -1899,7 +1955,7 @@ const REC_AREAS = [
     id: 'espiritual',
     icon: '🌱',
     nombre: 'Crecimiento Espiritual',
-    categorias: ['Bautismos','Escuelas Bíblicas','Confesión de Fe','Reconciliación']
+    categorias: ['Bautismos','Escuelas Bíblicas','Confesión de Fe','Reconciliación','Niños Presentados']
   },
   {
     id: 'evangelismo',
@@ -1934,10 +1990,12 @@ function initRecYears() {
   const sel = document.getElementById('rec-year');
   if (!sel) return;
   const currentYear = new Date().getFullYear();
+  const prev = sel.value;
   const years = new Set(Object.keys(recData));
   years.add(String(currentYear));
   years.add(String(currentYear - 1));
   sel.innerHTML = [...years].sort((a,b)=>b-a).map(y => `<option value="${y}">${y}</option>`).join('');
+  sel.value = (prev && years.has(prev)) ? prev : String(currentYear);
 }
 
 function addRecYear() {
@@ -1946,11 +2004,53 @@ function addRecYear() {
   const yr = String(parseInt(y));
   if (!recData[yr]) recData[yr] = {};
   localStorage.setItem('sre_recorrido', JSON.stringify(recData));
+  pushRecCloud(yr, true);
   initRecYears();
   document.getElementById('rec-year').value = yr;
   loadRecorrido();
   toast('success','📅',`Año ${yr} agregado`);
 }
+
+let recTimer = null;
+function setRecStatus(t, c) {
+  const el = document.getElementById('rec-status');
+  if (el) { el.textContent = t; el.style.color = c || 'var(--text-muted)'; }
+}
+function pushRecCloud(yr, now) {
+  if (!window._fb || !window._fb.saveRec) { setRecStatus('💾 Guardado en este dispositivo'); return; }
+  setRecStatus('⏳ Guardando...');
+  clearTimeout(recTimer);
+  const go = async () => {
+    const ok = await window._fb.saveRec(yr, recData[yr] || {});
+    setRecStatus(ok ? '☁️ Guardado en la nube' : '⚠️ Sin conexión: guardado solo aquí', ok ? '#7ECF99' : '#E8C97A');
+  };
+  if (now) go(); else recTimer = setTimeout(go, 700);
+}
+let recFirstSync = true;
+function initCloudExtras() {
+  if (!window._fb || !window._fb.listenRec) return;
+  window._fb.listenRec((remote, pending) => {
+    if (!remote || pending) return;
+    // Migrar a la nube lo que solo existe en este dispositivo
+    if (recFirstSync) {
+      recFirstSync = false;
+      Object.keys(recData).forEach(y => {
+        const has = recData[y] && Object.keys(recData[y]).length;
+        if (has && !remote[y]) window._fb.saveRec(y, recData[y]);
+      });
+    }
+    Object.keys(remote).forEach(y => { recData[y] = remote[y]; });
+    localStorage.setItem('sre_recorrido', JSON.stringify(recData));
+    const tab = document.getElementById('tab-recorrido');
+    if (tab && tab.classList.contains('active')) {
+      const typing = document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('recorrido-input');
+      if (typing) { const yr = getRecYear(); renderRecResumen(yr); }
+      else { initRecYears(); loadRecorrido(); }
+    }
+  });
+  if (window._fb.listenCfg) window._fb.listenCfg(c => { cloudCfg = c; });
+}
+window.initCloudExtras = initCloudExtras;
 
 function getVal(yr, cat, mes) {
   return (recData[yr] && recData[yr][cat] && recData[yr][cat][mes]) ? recData[yr][cat][mes] : 0;
@@ -2039,6 +2139,8 @@ function updateRecCell(input, yr) {
   if (!recData[yr]) recData[yr] = {};
   if (!recData[yr][cat]) recData[yr][cat] = {};
   recData[yr][cat][mes] = val;
+  localStorage.setItem('sre_recorrido', JSON.stringify(recData));
+  pushRecCloud(yr);
   renderRecResumen(yr);
   setTimeout(() => renderRecCharts(yr), 200);
   // Actualizar totales de fila y subtotales sin re-renderizar todo
@@ -2087,6 +2189,7 @@ function saveRecorrido() {
     recData[yr][cat][mes] = val;
   });
   localStorage.setItem('sre_recorrido', JSON.stringify(recData));
+  pushRecCloud(yr, true);
   renderRecResumen(yr);
   setTimeout(() => renderRecCharts(yr), 150);
   logAccion('config', `Recorrido de datos guardado — año ${yr}`);
