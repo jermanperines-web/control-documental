@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Actividades con contratistas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/shared.css">
+<link rel="stylesheet" href="/css/app.css">
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+  <div><h1>Actividades con contratistas</h1><p class="sub">Revisión y generación de documentos, reuniones de seguimiento y capacitaciones Tazki.</p></div>
+  <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+    <div class="who"><span>🔒 Conectado como <b id="whoName">…</b></span><button id="logout">Cerrar sesión</button></div>
+  </div>
+</div></header>
+<div class="band" style="padding-top:0"><div class="wrap" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+  <button id="bNewC">Nuevo contratista</button><button class="pri" id="bNewA">Nueva actividad</button>
+</div></div>
+
+<section class="band hero" aria-label="Panel resumen"><div class="wrap">
+  <div>
+    <div class="big"><div class="num" id="kLate">0</div><p id="kLateTxt">actividades vencidas</p></div>
+    <div class="kpis"><div><b id="kOpen">0</b><span>abiertas</span></div><div><b id="kWeek">0</b><span>en los próximos 7 días</span></div><div><b id="kDone">0</b><span>completadas este mes</span></div></div>
+    <div class="bars" id="bars"></div>
+  </div>
+  <div class="next"><h2>Próximas actividades</h2><ol id="next"></ol></div>
+</div></section>
+
+<main class="band"><div class="wrap">
+  <nav class="tabs" role="tablist"><button role="tab" id="tA" aria-selected="true">Actividades</button><button role="tab" id="tC" aria-selected="false">Contratistas</button><button role="tab" id="tR" aria-selected="false">Reporte semanal</button></nav>
+
+  <section id="vA">
+    <div class="filters">
+      <input id="fQ" type="search" placeholder="Buscar por descripción, contratista o nota" aria-label="Buscar">
+      <select id="fT" aria-label="Tipo"><option value="">Todos los tipos</option></select>
+      <select id="fE" aria-label="Estado"><option value="">Todos los estados</option><option value="abiertas">Abiertas</option><option value="vencidas">Vencidas</option></select>
+      <select id="fC" aria-label="Contratista"><option value="">Todos los contratistas</option></select>
+    </div>
+    <div id="tblA"></div>
+  </section>
+
+  <section id="vC" hidden><div id="tblC"></div></section>
+
+  <section id="vR" hidden>
+    <div class="rhead"><div><h2 id="rT">Reporte de gestión semanal</h2><p class="sub" id="rS"></p></div>
+      <div class="filters" style="margin:0"><button id="rPrev" aria-label="Semana anterior">‹ Anterior</button><button id="rHoy">Esta semana</button><button id="rNext" aria-label="Semana siguiente">Siguiente ›</button><button class="pri" id="rCopy">Copiar reporte</button></div></div>
+    <div class="rk" id="rK"></div>
+    <div id="rB"></div>
+  </section>
+</div></main>
+
+<dialog id="dA"><form id="fmA">
+  <h2 id="dAt">Nueva actividad</h2>
+  <div class="two"><label>Tipo<select id="aT" required></select></label><label>Contratista<select id="aC" required></select></label></div>
+  <label>Descripción<input id="aD" required maxlength="160" placeholder="Ej.: Revisión carpeta de arranque"></label>
+  <div class="two"><label>Fecha<input id="aF" type="date" required></label><label>Estado<select id="aE"></select></label></div>
+  <label id="aXl">Detalle<input id="aX" maxlength="120"></label>
+  <label>Notas y acuerdos<textarea id="aN" rows="3" maxlength="1000"></textarea></label>
+  <p class="err" id="aErr" role="alert"></p>
+  <div class="row"><button type="button" data-close>Cancelar</button><button class="pri" type="submit">Guardar</button></div>
+</form></dialog>
+
+<dialog id="dC"><form id="fmC">
+  <h2 id="dCt">Nuevo contratista</h2>
+  <label>Razón social<input id="cN" required maxlength="120"></label>
+  <div class="two"><label>RUT<input id="cR" maxlength="14" placeholder="76.123.456-7"></label><label>Empresa mandante<input id="cM" maxlength="80"></label></div>
+  <div class="two"><label>Contacto<input id="cP" maxlength="80"></label><label>Correo<input id="cE" type="email" maxlength="120"></label></div>
+  <label>Estado de acreditación<select id="cA"><option>En proceso</option><option>Acreditado</option><option>Con observaciones</option><option>Bloqueado</option></select></label>
+  <p class="err" id="cErr" role="alert"></p>
+  <div class="row"><button type="button" data-close>Cancelar</button><button class="pri" type="submit">Guardar</button></div>
+</form></dialog>
+
+<div id="toast" role="status"><span id="toastT"></span></div>
+<script src="/js/app.js"></script>
+</body>
+</html>

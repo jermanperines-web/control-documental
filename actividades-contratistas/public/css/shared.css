@@ -1,0 +1,14 @@
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0f0d);--ink:light-dark(#0b0b10,#eef3f0);--mute:light-dark(#5b6360,#9aa7a1);--line:light-dark(#e3e8e5,#22302a);--mist:light-dark(#eafaf2,#0f2219);--g:#00a862;--gd:light-dark(#008a50,#38d08f);--band:light-dark(#00a862,#07130d);--bandink:light-dark(#fff,#eafaf2);--red:light-dark(#c62828,#ff7b72);--amb:light-dark(#9a6400,#f0b54a);--blue:light-dark(#2457c5,#8fb2ff);--card:light-dark(#fff,#111814)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif}
+h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif;font-weight:500;line-height:1.05;margin:0}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+button:disabled{opacity:.6;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+label{display:grid;gap:4px;font-size:14px;font-weight:500}
+label input,label select,label textarea{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--bg);font-weight:400}
+.err{color:var(--red);font-size:14px;min-height:1.4em}
+.note{font-size:13px;color:var(--mute)}
+a{color:var(--gd)}

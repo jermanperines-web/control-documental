@@ -1,0 +1,24 @@
+{
+  "name": "gv-contratistas-app",
+  "version": "1.0.0",
+  "description": "App de registro y seguimiento de actividades con contratistas (revisión y generación de documentos, reuniones de seguimiento, capacitaciones Tazki) para GV Consultoría.",
+  "private": true,
+  "type": "commonjs",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "seed": "node server/seed.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.3.0",
+    "bcryptjs": "^2.4.3",
+    "express": "^4.21.0",
+    "express-session": "^1.18.0",
+    "better-sqlite3-session-store": "^0.1.0",
+    "dotenv": "^16.4.5"
+  }
+}

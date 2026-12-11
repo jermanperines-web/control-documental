@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crear cuenta · Actividades con contratistas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/shared.css">
+<style>
+.wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.card{width:min(380px,100%);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:28px}
+.card h1{font-size:24px;margin-bottom:4px}
+.card p.sub{color:var(--mute);font-size:14px;margin:0 0 20px}
+form{display:grid;gap:14px}
+.foot{margin-top:18px;font-size:14px;text-align:center;color:var(--mute)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1>Crear cuenta</h1>
+    <p class="sub">Necesitas el código de invitación que te dio quien administra esta app.</p>
+    <form id="f">
+      <label>Nombre<input id="nombre" required maxlength="80" autocomplete="name"></label>
+      <label>Correo<input type="email" id="email" required autocomplete="username"></label>
+      <label>Contraseña<input type="password" id="password" required minlength="8" autocomplete="new-password"></label>
+      <label>Código de invitación<input id="invite" required autocomplete="off"></label>
+      <p class="err" id="err" role="alert"></p>
+      <button class="pri" type="submit" id="go">Crear cuenta</button>
+    </form>
+    <p class="foot">¿Ya tienes cuenta? <a href="/login.html">Inicia sesión</a></p>
+  </div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+$("f").addEventListener("submit",async e=>{
+  e.preventDefault();$("err").textContent="";$("go").disabled=true;$("go").textContent="Creando…";
+  try{
+    const r=await fetch("/api/auth/register",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({nombre:$("nombre").value.trim(),email:$("email").value.trim(),password:$("password").value,invite:$("invite").value})});
+    const j=await r.json();
+    if(!r.ok){$("err").textContent=j.error||"No se pudo crear la cuenta.";$("go").disabled=false;$("go").textContent="Crear cuenta";return}
+    location.href="/app.html";
+  }catch(e){$("err").textContent="No se pudo conectar con el servidor.";$("go").disabled=false;$("go").textContent="Crear cuenta"}
+});
+</script>
+</body>
+</html>
