@@ -68,11 +68,18 @@ function fillSelects() {
 
 function renderA() {
   const q = $("fQ").value.trim().toLowerCase(), ft = $("fT").value, fe = $("fE").value, fc = $("fC").value;
+  const fDesde = $("fDesde").value, fHasta = $("fHasta").value;
+  const inRange = (a) => {
+    if (!fDesde && !fHasta) return true;
+    const ds = [a.fecha, a.fecha_fin].filter(Boolean);
+    return ds.length > 0 && ds.some((d) => (!fDesde || d >= fDesde) && (!fHasta || d <= fHasta));
+  };
   let rows = Object.values(A).filter(
     (a) =>
       (!ft || a.tipo === ft) &&
       (!fc || a.contratista_id === fc) &&
       (!fe || (fe === "abiertas" ? isOpen(a) : fe === "vencidas" ? isLate(a) : a.estado === fe)) &&
+      inRange(a) &&
       (!q || [a.descripcion, a.notas, a.detalle, C[a.contratista_id]?.nombre].join(" ").toLowerCase().includes(q))
   );
   rows.sort((a, b) => isOpen(b) - isOpen(a) || (a.fecha || "").localeCompare(b.fecha || ""));
@@ -119,7 +126,8 @@ function srow(label, value, max, color, pct) {
 function renderStats() {
   const all = Object.values(A);
   if (!all.length) {
-    ["stTipo", "stEstado", "stTop", "stMes"].forEach((id) => ($(id).innerHTML = `<p class="empty">Aún no hay actividades registradas.</p>`));
+    ["stTipo", "stEstado", "stTop", "stMes", "stRank"].forEach((id) => ($(id).innerHTML = `<p class="empty">Aún no hay actividades registradas.</p>`));
+    $("stYear").innerHTML = "";
     return;
   }
   const total = all.length;
@@ -142,7 +150,25 @@ function renderStats() {
   const porMes = meses.map((m) => [`${MES[parseInt(m.slice(5)) - 1]} ${m.slice(0, 4)}`, all.filter((a) => a.estado === "Completada" && (a.fecha_fin || "").startsWith(m)).length]);
   const maxMes = Math.max(1, ...porMes.map((x) => x[1]));
   $("stMes").innerHTML = porMes.map(([n, v]) => srow(n, v, maxMes, "var(--g)")).join("");
+
+  const years = [...new Set(all.map((a) => (a.fecha || "").slice(0, 4)).filter(Boolean))].sort((a, b) => b.localeCompare(a));
+  const curYear = String(new Date().getFullYear());
+  const keepYear = years.includes($("stYear").value) ? $("stYear").value : years.includes(curYear) ? curYear : years[0];
+  $("stYear").innerHTML = years.map((y) => `<option${y === keepYear ? " selected" : ""}>${y}</option>`).join("");
+  renderRank();
 }
+
+function renderRank() {
+  const year = $("stYear").value;
+  const rows = Object.values(A).filter((a) => (a.fecha || "").startsWith(year));
+  const total = rows.length;
+  const rank = TIPOS.map(([k, n]) => [n, rows.filter((a) => a.tipo === k).length, TIPO_COLOR[k]]).sort((a, b) => b[1] - a[1]);
+  const maxRank = Math.max(1, ...rank.map((x) => x[1]));
+  $("stRank").innerHTML = total
+    ? rank.map(([n, v, c], i) => srow(`${i + 1}. ${n}`, v, maxRank, c, Math.round((v / total) * 100))).join("")
+    : `<p class="empty">No hay actividades registradas en ${esc(year)}.</p>`;
+}
+$("stYear").addEventListener("change", renderRank);
 
 function renderAll() { fillSelects(); renderPanel(); renderA(); renderC(); if (!$("vR").hidden) renderR(); if (!$("vE").hidden) renderStats(); }
 
@@ -150,7 +176,8 @@ $("fT").innerHTML += TIPOS.map((t) => `<option value="${t[0]}">${t[1]}</option>`
 $("fE").innerHTML += ESTADOS.map((e) => `<option>${e}</option>`).join("");
 $("aT").innerHTML = TIPOS.map((t) => `<option value="${t[0]}">${t[1]}</option>`).join("");
 $("aE").innerHTML = ESTADOS.map((e) => `<option>${e}</option>`).join("");
-["fQ", "fT", "fE", "fC"].forEach((i) => $(i).addEventListener("input", renderA));
+["fQ", "fT", "fE", "fC", "fDesde", "fHasta"].forEach((i) => $(i).addEventListener("input", renderA));
+$("fClear").onclick = () => { $("fDesde").value = ""; $("fHasta").value = ""; renderA(); };
 const setDet = () => {
   const t = TIPOS.find((t) => t[0] === $("aT").value);
   $("aXl").firstChild.textContent = t[2];

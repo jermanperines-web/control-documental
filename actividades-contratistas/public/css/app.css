@@ -25,6 +25,8 @@ nav.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--g)}
 .filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
 .filters input,.filters select{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card)}
 .filters input{flex:1 1 220px}
+.finline{display:flex;flex-direction:row;align-items:center;gap:8px;font-size:14px;font-weight:500;color:var(--mute)}
+.finline input{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--card);font-weight:400;color:var(--ink)}
 table{width:100%;border-collapse:collapse;font-size:15px}
 th{text-align:left;font-size:13px;font-weight:600;color:var(--mute);padding:8px 10px;border-bottom:1px solid var(--line)}
 td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}

@@ -39,6 +39,9 @@
       <select id="fT" aria-label="Tipo"><option value="">Todos los tipos</option></select>
       <select id="fE" aria-label="Estado"><option value="">Todos los estados</option><option value="abiertas">Abiertas</option><option value="vencidas">Vencidas</option></select>
       <select id="fC" aria-label="Contratista"><option value="">Todos los contratistas</option></select>
+      <label class="finline">Desde <input id="fDesde" type="date" aria-label="Desde"></label>
+      <label class="finline">Hasta <input id="fHasta" type="date" aria-label="Hasta"></label>
+      <button type="button" id="fClear">Quitar fechas</button>
     </div>
     <div id="tblA"></div>
   </section>
@@ -51,6 +54,10 @@
       <div class="card"><h3>Actividades por estado</h3><div id="stEstado"></div></div>
       <div class="card"><h3>Contratistas con más actividades</h3><div id="stTop"></div></div>
       <div class="card"><h3>Completadas por mes (últimos 6 meses)</h3><div id="stMes"></div></div>
+      <div class="card" style="grid-column:1/-1">
+        <h3>Ranking anual de actividades <select id="stYear" aria-label="Año" style="min-height:32px;margin-inline-start:8px"></select></h3>
+        <div id="stRank"></div>
+      </div>
     </div>
   </section>
 
