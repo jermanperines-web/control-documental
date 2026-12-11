@@ -3,7 +3,7 @@
 // No duplica datos ni suscripciones: se apoya en historial.js (agregados + histórico) y
 // charts.js (construcción de las configuraciones Chart.js).
 import * as H from "./historial.js";
-import { ensureChartJs, mount, cfgRankingEmpresa, allConfigs } from "./charts.js";
+import { ensureChartJs, mount, cfgRankingEmpresa, cfgRankingTrabajadores, allConfigs } from "./charts.js";
 
 const $ = (id) => document.getElementById(id);
 const instances = {};
@@ -66,8 +66,7 @@ async function pintarMinis() {
   if (!H.agregados) return;
   await ensureChartJs();
   const cfgDE = cfgRankingEmpresa(H.agregados, { onClick: (id) => irAEmpresa("de", id) });
-  const cfgDT = cfgRankingEmpresa(H.agregados, { onClick: (id) => irAEmpresa("dt", id) });
-  cfgDT.options.plugins.title.text = "Cumplimiento documental por empresa (doc. empresa)";
+  const cfgDT = cfgRankingTrabajadores(H.agregados, { onClick: (id) => irAEmpresa("dt", id) });
   pintarMini("chDERanking", cfgDE);
   pintarMini("chDTRanking", cfgDT);
 }
