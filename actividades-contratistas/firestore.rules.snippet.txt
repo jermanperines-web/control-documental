@@ -6,15 +6,22 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /gv_contratistas/{id} {
-      allow read, write: if request.auth != null;
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.token.email == "jermanperines@gmail.com";
     }
     match /gv_actividades/{id} {
-      allow read, write: if request.auth != null;
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.token.email == "jermanperines@gmail.com";
     }
   }
 }
 
 Esto deja entrar a cualquier cuenta que hayas creado en este proyecto Firebase
-(Authentication → Users). Como este proyecto es solo para esta app, no comparte
-cuentas con el Sistema de Control Documental: cada cuenta que quieras que tenga
-acceso la agregas a mano ahí.
+(Authentication → Users), pero solo tu cuenta (jermanperines@gmail.com) puede
+crear, editar o borrar contratistas y actividades. Cualquier otra cuenta que
+agregues ahí (por ejemplo la de un colega) entra en modo "solo lectura": ve
+todo pero no puede cambiar nada, ni siquiera intentándolo desde las
+herramientas del navegador, porque esta regla lo bloquea en el servidor.
+Como este proyecto es solo para esta app, no comparte cuentas con el Sistema
+de Control Documental: cada cuenta que quieras que tenga acceso la agregas a
+mano en Authentication → Users.

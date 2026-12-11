@@ -14,10 +14,10 @@
 <header class="band top"><div class="wrap">
   <div><h1>Actividades con contratistas</h1><p class="sub">Revisión y generación de documentos, reuniones de seguimiento y capacitaciones Tazki. <span id="sync" class="note"></span></p></div>
   <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
-    <div class="who"><span>🔒 Conectado como <b id="whoName">…</b></span><button id="logout">Cerrar sesión</button></div>
+    <div class="who"><span>🔒 Conectado como <b id="whoName">…</b><span id="roleTag" class="tag"></span></span><button id="logout">Cerrar sesión</button></div>
   </div>
 </div></header>
-<div class="band" style="padding-top:0"><div class="wrap" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+<div class="band" style="padding-top:0"><div class="wrap admin-only" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
   <button id="bNewC">Nuevo contratista</button><button class="pri" id="bNewA">Nueva actividad</button>
 </div></div>
 
@@ -95,9 +95,11 @@
     <button type="button" data-close>Cerrar</button>
   </div>
   <div class="kpis" style="margin:16px 0 10px"><div><b id="pOpen">0</b><span>abiertas</span></div><div><b id="pLate">0</b><span>vencidas</span></div><div><b id="pDone">0</b><span>completadas</span></div></div>
-  <div class="row" style="justify-content:flex-start;margin:0 0 14px">
+  <div class="row admin-only" style="justify-content:flex-start;margin:0 0 14px">
     <button class="pri" type="button" id="pNewA">Nueva actividad</button>
     <button type="button" id="pEdit">Editar datos</button>
+  </div>
+  <div class="row" style="justify-content:flex-start;margin:0 0 14px">
     <button type="button" id="pSeeAll">Ver todas en Actividades</button>
   </div>
   <h3 style="font:600 16px/1.3 Inter,sans-serif;margin:0 0 8px">Actividades realizadas</h3>

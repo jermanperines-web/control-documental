@@ -5,6 +5,8 @@ import {
 
 const COL_C = "gv_contratistas";
 const COL_A = "gv_actividades";
+const ADMIN_EMAIL = "jermanperines@gmail.com";
+let isAdmin = true;
 
 const TIPOS = [
   ["rev", "Revisión de documentos", "N.º de documentos"],
@@ -100,20 +102,22 @@ function renderA() {
   );
   rows.sort((a, b) => isOpen(b) - isOpen(a) || (a.fecha || "").localeCompare(b.fecha || ""));
   if (!Object.keys(A).length) {
-    $("tblA").innerHTML = `<div class="emptyt">Aún no hay actividades. <button class="pri" id="emptNewA">Registra la primera actividad</button></div>`;
+    $("tblA").innerHTML = isAdmin
+      ? `<div class="emptyt">Aún no hay actividades. <button class="pri" id="emptNewA">Registra la primera actividad</button></div>`
+      : `<div class="emptyt">Aún no hay actividades.</div>`;
     $("emptNewA")?.addEventListener("click", () => openA());
     return;
   }
   if (!rows.length) { $("tblA").innerHTML = `<div class="emptyt">Ninguna actividad coincide con los filtros.</div>`; return; }
-  $("tblA").innerHTML = `<table class="stack"><thead><tr><th>Fecha</th><th>Tipo</th><th>Contratista</th><th>Descripción</th><th>Estado</th><th></th></tr></thead><tbody>${rows
+  $("tblA").innerHTML = `<table class="stack"><thead><tr><th>Fecha</th><th>Tipo</th><th>Contratista</th><th>Descripción</th><th>Estado</th><th class="admin-only"></th></tr></thead><tbody>${rows
     .map(
       (a) => `<tr>
   <td class="date">${esc(fmt(a.fecha))}${isLate(a) ? '<span class="late">Vencida</span>' : ""}</td>
   <td><span class="tipo">${esc(tipoN(a.tipo))}</span></td>
   <td>${esc(C[a.contratista_id]?.nombre || "—")}</td>
   <td class="desc">${esc(a.descripcion)}${a.detalle ? `<small>${esc(tipoDet(a.tipo))}: ${esc(a.detalle)}</small>` : ""}${a.notas ? `<small>${esc(a.notas)}</small>` : ""}</td>
-  <td><select class="est" data-e="${esc(a.estado)}" data-id="${a._id}" aria-label="Estado">${ESTADOS.map((e) => `<option${e === a.estado ? " selected" : ""}>${e}</option>`).join("")}</select></td>
-  <td class="acts"><button data-ed="${a._id}">Editar</button> <button data-rm="${a._id}">Borrar</button></td></tr>`
+  <td>${isAdmin ? `<select class="est" data-e="${esc(a.estado)}" data-id="${a._id}" aria-label="Estado">${ESTADOS.map((e) => `<option${e === a.estado ? " selected" : ""}>${e}</option>`).join("")}</select>` : esc(a.estado)}</td>
+  <td class="acts admin-only"><button data-ed="${a._id}">Editar</button> <button data-rm="${a._id}">Borrar</button></td></tr>`
     )
     .join("")}</tbody></table>`;
 }
@@ -121,7 +125,9 @@ function renderA() {
 function renderC() {
   const list = Object.values(C).sort((a, b) => a.nombre.localeCompare(b.nombre));
   if (!list.length) {
-    $("tblC").innerHTML = `<div class="emptyt">Aún no hay contratistas. <button class="pri" id="emptNewC">Agregar contratista</button></div>`;
+    $("tblC").innerHTML = isAdmin
+      ? `<div class="emptyt">Aún no hay contratistas. <button class="pri" id="emptNewC">Agregar contratista</button></div>`
+      : `<div class="emptyt">Aún no hay contratistas.</div>`;
     $("emptNewC")?.addEventListener("click", () => openC());
     return;
   }
@@ -129,7 +135,7 @@ function renderC() {
     .map((c) => {
       const x = Object.values(A).filter((a) => a.contratista_id === c._id);
       return `<tr><td><b>${esc(c.nombre)}</b></td><td class="date">${esc(c.rut)}</td><td>${esc(c.mandante)}</td><td>${esc(c.contacto)}${c.correo ? `<small style="display:block;color:var(--mute)">${esc(c.correo)}</small>` : ""}</td><td>${esc(c.acreditacion)}</td><td class="n">${x.filter(isOpen).length}</td><td class="n">${x.filter(isLate).length}</td>
-  <td class="acts"><button data-ver="${c._id}">Ver perfil</button> <button data-edc="${c._id}">Editar</button> <button data-rmc="${c._id}">Borrar</button></td></tr>`;
+  <td class="acts"><button data-ver="${c._id}">Ver perfil</button> <span class="admin-only"><button data-edc="${c._id}">Editar</button> <button data-rmc="${c._id}">Borrar</button></span></td></tr>`;
     })
     .join("")}</tbody></table>`;
 }
@@ -217,6 +223,7 @@ $("aT").addEventListener("change", () => { setDet(); setDetVal(""); });
 
 let editA = null, editC = null, profileId = null;
 function openA(a, presetC) {
+  if (!isAdmin) return;
   if (!Object.keys(C).length) { flash("Primero agrega un contratista"); openC(); return; }
   editA = a || null;
   $("aErr").textContent = "";
@@ -231,6 +238,7 @@ function openA(a, presetC) {
   $("dA").showModal(); $("aD").focus();
 }
 function openC(c) {
+  if (!isAdmin) return;
   editC = c || null;
   $("cErr").textContent = "";
   $("dCt").textContent = c ? "Editar contratista" : "Nuevo contratista";
@@ -299,8 +307,8 @@ $("fmC").addEventListener("submit", async (e) => {
 document.querySelectorAll("[data-close]").forEach((b) => (b.onclick = () => b.closest("dialog").close()));
 $("bNewA").onclick = () => openA();
 $("bNewC").onclick = () => openC();
-$("pNewA").onclick = () => { $("dP").close(); openA(null, profileId); };
-$("pEdit").onclick = () => { $("dP").close(); openC(C[profileId]); };
+$("pNewA").onclick = () => { if (!isAdmin) return; $("dP").close(); openA(null, profileId); };
+$("pEdit").onclick = () => { if (!isAdmin) return; $("dP").close(); openC(C[profileId]); };
 $("pSeeAll").onclick = () => { $("dP").close(); tab("a"); $("fC").value = profileId; renderA(); };
 
 function tab(v) {
@@ -316,6 +324,7 @@ document.body.addEventListener("click", async (e) => {
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
   if (d.ed) return openA(A[d.ed]);
   if (d.rm) {
+    if (!isAdmin) return;
     if (!confirm("¿Borrar esta actividad? No se puede deshacer.")) return;
     try { await fbDelete(COL_A, d.rm); flash("Actividad borrada"); } catch (err) { flash("No se pudo borrar: " + err.message); }
     return;
@@ -323,6 +332,7 @@ document.body.addEventListener("click", async (e) => {
   if (d.edc) return openC(C[d.edc]);
   if (d.ver) return openP(C[d.ver]);
   if (d.rmc) {
+    if (!isAdmin) return;
     const n = Object.values(A).filter((a) => a.contratista_id === d.rmc).length;
     if (n) { flash(`No se puede borrar: tiene ${n} actividad${n > 1 ? "es" : ""} registrada${n > 1 ? "s" : ""}.`); return; }
     if (!confirm("¿Borrar este contratista?")) return;
@@ -333,6 +343,7 @@ document.body.addEventListener("click", async (e) => {
 document.body.addEventListener("change", async (e) => {
   const s = e.target;
   if (s.classList.contains("est") && s.dataset.id) {
+    if (!isAdmin) return;
     const a = A[s.dataset.id]; if (!a) return;
     const fecha_fin = finFor(s.value, a.fecha_fin, a.fecha);
     try { await fbSave(COL_A, a._id, { ...a, estado: s.value, fecha_fin }); }
@@ -384,7 +395,10 @@ else if (location.hash === "#reporte") tab("r");
 
 onAuthStateChanged(auth, async (user) => {
   if (!user) { location.href = "/login.html"; return; }
+  isAdmin = user.email === ADMIN_EMAIL;
+  document.body.classList.toggle("is-user", !isAdmin);
   $("whoName").textContent = user.email;
+  $("roleTag").textContent = isAdmin ? "" : "· Solo lectura";
 
   if (unsubC) unsubC();
   if (unsubA) unsubA();

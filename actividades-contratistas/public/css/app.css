@@ -4,6 +4,9 @@ header.top .wrap{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;justi
 .sub{color:var(--mute);margin:6px 0 0;font-size:15px}
 .who{display:flex;align-items:center;gap:10px;font-size:14px}
 .who b{font-weight:600}
+.tag{font-size:12px;font-weight:600;color:var(--gd);background:var(--mist);border-radius:999px;padding:2px 8px;margin-inline-start:6px}
+.tag:empty{display:none}
+.is-user .admin-only{display:none !important}
 .hero{background:var(--band);color:var(--bandink);padding-block:clamp(24px,3vw,40px)}
 .hero .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px)}
 .big .num{font-size:clamp(56px,9vw,96px)}.big p{margin:6px 0 18px;font-size:17px;opacity:.92}
