@@ -13,34 +13,44 @@
 .card h1{font-size:24px;margin-bottom:4px}
 .card p.sub{color:var(--mute);font-size:14px;margin:0 0 20px}
 form{display:grid;gap:14px}
-.foot{margin-top:18px;font-size:14px;text-align:center;color:var(--mute)}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="card">
     <h1>Actividades con contratistas</h1>
-    <p class="sub">Inicia sesión con tu cuenta.</p>
+    <p class="sub">Inicia sesión con tu cuenta del Sistema de Control Documental (debe tener acceso de administrador).</p>
     <form id="f">
       <label>Correo<input type="email" id="email" required autocomplete="username"></label>
       <label>Contraseña<input type="password" id="password" required autocomplete="current-password"></label>
       <p class="err" id="err" role="alert"></p>
       <button class="pri" type="submit" id="go">Entrar</button>
     </form>
-    <p class="foot">¿No tienes cuenta? <a href="/register.html">Regístrate</a></p>
+    <p class="note" style="margin-top:18px">¿No tienes cuenta o acceso? Pide que te den acceso de administrador en el Sistema de Control Documental.</p>
   </div>
 </div>
-<script>
-const $=id=>document.getElementById(id);
-const next=new URLSearchParams(location.search).get("next")||"/app.html";
-$("f").addEventListener("submit",async e=>{
-  e.preventDefault();$("err").textContent="";$("go").disabled=true;$("go").textContent="Entrando…";
-  try{
-    const r=await fetch("/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:$("email").value.trim(),password:$("password").value})});
-    const j=await r.json();
-    if(!r.ok){$("err").textContent=j.error||"No se pudo iniciar sesión.";$("go").disabled=false;$("go").textContent="Entrar";return}
-    location.href=next;
-  }catch(e){$("err").textContent="No se pudo conectar con el servidor.";$("go").disabled=false;$("go").textContent="Entrar"}
+<script type="module">
+import { auth, signInWithEmailAndPassword, signOut, checkAdminAccess } from "/js/firebase-init.js";
+const $ = (id) => document.getElementById(id);
+const next = new URLSearchParams(location.search).get("next") || "/index.html";
+
+$("f").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("err").textContent = ""; $("go").disabled = true; $("go").textContent = "Entrando…";
+  try {
+    const cred = await signInWithEmailAndPassword(auth, $("email").value.trim(), $("password").value);
+    const perfil = await checkAdminAccess(cred.user.uid);
+    if (!perfil) {
+      await signOut(auth);
+      $("err").textContent = "Tu cuenta no tiene acceso a esta app. Pide acceso de administrador en el Sistema de Control Documental.";
+      $("go").disabled = false; $("go").textContent = "Entrar";
+      return;
+    }
+    location.href = next;
+  } catch (err) {
+    $("err").textContent = "Correo o contraseña incorrectos.";
+    $("go").disabled = false; $("go").textContent = "Entrar";
+  }
 });
 </script>
 </body>

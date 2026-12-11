@@ -5,75 +5,67 @@ empresas contratistas: revisión y generación de documentos, reuniones de segui
 capacitaciones sobre la plataforma Tazki. Incluye panel resumen, ficha de contratistas y
 un reporte semanal de gestión para presentar.
 
-Tiene su propio backend (Node.js + Express) y base de datos (SQLite), con inicio de
-sesión por correo y contraseña (sin depender de Claude ni de ninguna cuenta externa).
+Es 100% páginas estáticas (sin servidor propio): usa **el mismo proyecto Firebase que el
+Sistema de Control Documental** (`control-documental-e19e0`) para el login (Firebase
+Authentication, correo y contraseña) y para guardar los datos (Firestore), en
+colecciones nuevas y separadas (`gv_contratistas`, `gv_actividades`) que no tocan nada de
+ese otro sistema.
 
-## Requisitos
+## Quién puede entrar
 
-- Node.js 18 o superior.
+Entra cualquier cuenta que ya tenga **rol "admin"** en la colección `usuarios` de ese
+mismo proyecto Firebase (la misma colección que usa el Sistema de Control Documental
+para dar acceso de administrador). Si alguien más necesita entrar, dale rol "admin" ahí
+y automáticamente podrá entrar también aquí.
 
-## Primeros pasos
+## Antes de usarla: agregar las reglas de seguridad
 
-```bash
-npm install
-cp .env.example .env
-```
+Ve a Firebase Console → tu proyecto `control-documental-e19e0` → Firestore Database →
+pestaña "Reglas", y agrega el bloque que está en
+[`firestore.rules.snippet.txt`](./firestore.rules.snippet.txt) (sin borrar las reglas que
+ya tenías). Sin este paso, Firestore rechaza todas las lecturas y escrituras de esta app.
 
-Edita `.env` y cambia:
-- `SESSION_SECRET`: cualquier texto largo y aleatorio (p. ej. genera uno con `openssl rand -hex 32`).
-- `INVITE_CODE`: el código que deberán escribir las personas nuevas al crear su cuenta
-  desde `/register.html`. Compártelo solo con quien deba tener acceso. Para que nadie
-  más pueda registrarse, bórralo después de crear las cuentas que necesites y deja
-  `INVITE_CODE=` vacío (así `/register.html` queda deshabilitado).
+## Correrla en tu computador
 
-Cargar datos de ejemplo (opcional, solo si la base está vacía):
-
-```bash
-npm run seed
-```
-
-Levantar el servidor:
+No necesita Node ni `npm install`: son solo archivos estáticos. Desde esta carpeta:
 
 ```bash
-npm start
+cd public
+python3 -m http.server 8080
 ```
 
-Abre http://localhost:3000, crea tu cuenta en "Regístrate" (con el código de invitación)
-e inicia sesión.
+y abre http://localhost:8080/login.html. (Cualquier servidor de archivos estáticos
+sirve; este es solo el más a mano.)
 
-## Cómo está construida
+## Publicarla con una dirección web propia (gratis)
 
-- `server/index.js`: servidor Express, sesiones (guardadas en la misma base SQLite) y
-  rutas protegidas.
-- `server/db.js`: esquema de la base de datos (usuarios, contratistas, actividades).
-- `server/auth.js`: registro, login (contraseñas con `bcrypt`) y el middleware que exige
-  sesión iniciada.
-- `server/routes/`: la API (`/api/auth`, `/api/contratistas`, `/api/actividades`,
-  `/api/resumen`, `/api/reporte`).
-- `public/`: las páginas (login, registro, app) y su JavaScript, sin frameworks.
+1. Instala Firebase CLI (una sola vez): `npm install -g firebase-tools`
+2. Inicia sesión (una sola vez, abre el navegador): `firebase login`
+3. Desde esta carpeta (`actividades-contratistas/`):
+   ```bash
+   firebase use control-documental-e19e0
+   firebase hosting:sites:create gv-actividades
+   firebase deploy --only hosting:gv-actividades
+   ```
+4. Al terminar te entrega una dirección como `https://gv-actividades.web.app`. Esa es la
+   app, ya con tu login.
 
-## Seguridad y datos
+El paso 3 crea un sitio de Hosting nuevo y separado (`gv-actividades`) dentro del mismo
+proyecto Firebase, así no se mezcla ni reemplaza nada de lo que ya tengas publicado ahí.
 
-- Las contraseñas nunca se guardan en texto plano: se cifran con `bcrypt`.
-- Todas las rutas de datos (`/api/contratistas`, `/api/actividades`, `/api/resumen`,
-  `/api/reporte`) exigen sesión iniciada.
-- Hoy cualquier persona con el código de invitación puede crear una cuenta y ver o
-  editar todos los datos (no hay roles de solo lectura todavía). Si varias personas van
-  a usar la app, bórrales el código de invitación una vez creadas sus cuentas.
-- La base de datos vive en `data/app.sqlite`. Haz respaldos de esa carpeta igual que de
-  cualquier base de datos real: si se pierde, se pierde la información.
+## Estructura
 
-## Desplegarla para que no dependa de tu computador
+- `public/login.html`: inicio de sesión (Firebase Auth).
+- `public/index.html`: la app (panel, actividades, contratistas, reporte semanal).
+- `public/js/firebase-init.js`: conexión a Firebase y funciones de guardado
+  (`fbSave`/`fbGet`/`fbGetAll`/`fbDelete`), con la misma convención que usa el Sistema de
+  Control Documental.
+- `public/js/app.js`: toda la lógica de la app.
 
-Esto corre en cualquier servidor con Node.js (una VM pequeña, Railway, Render, Fly.io,
-un servidor de la empresa, etc.). Puntos importantes para producción:
+## Seguridad
 
-1. Define `NODE_ENV=production` y `SESSION_SECRET` con un valor propio.
-2. Sirve la app detrás de HTTPS (la cookie de sesión se marca `secure` en producción,
-   así que sin HTTPS el login no persistirá).
-3. Usa un gestor de procesos (`pm2`, un servicio `systemd`, o lo que ofrezca tu
-   plataforma de hosting) para que el servidor se reinicie solo si se cae.
-4. Respalda periódicamente `data/app.sqlite`.
-
-Dime en qué vas a alojarla (un servidor de GV Consultoría, Railway, Render, etc.) y te
-dejo los pasos específicos para ese lugar.
+- Las contraseñas las gestiona Firebase Authentication (no las ve ni las guarda esta
+  app).
+- El acceso real lo deciden las reglas de Firestore (`firestore.rules.snippet.txt`), no
+  el código de la página: aunque alguien edite el HTML, sin rol "admin" Firestore le
+  rechaza cualquier lectura o escritura.

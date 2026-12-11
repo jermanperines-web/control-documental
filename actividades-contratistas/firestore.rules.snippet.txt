@@ -1,0 +1,18 @@
+Agrega este bloque dentro de tus reglas de Firestore actuales del proyecto
+"control-documental-e19e0" (Firebase Console → Firestore Database → Reglas),
+dentro de "service cloud.firestore { match /databases/{database}/documents { ... aquí ... } }".
+
+No reemplaces el resto de tus reglas: solo agrega estas dos entradas nuevas.
+
+    match /gv_contratistas/{id} {
+      allow read, write: if request.auth != null &&
+        get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.rol == 'admin';
+    }
+    match /gv_actividades/{id} {
+      allow read, write: if request.auth != null &&
+        get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.rol == 'admin';
+    }
+
+Esto deja entrar solo a cuentas que ya tengan rol "admin" en tu colección "usuarios"
+(la misma que usa el Sistema de Control Documental), así que cualquier empresa o
+trabajador contratista que tenga cuenta ahí NO puede ver ni tocar estos datos.
