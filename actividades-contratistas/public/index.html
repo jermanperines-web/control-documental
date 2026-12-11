@@ -31,7 +31,7 @@
 </div></section>
 
 <main class="band"><div class="wrap">
-  <nav class="tabs" role="tablist"><button role="tab" id="tA" aria-selected="true">Actividades</button><button role="tab" id="tC" aria-selected="false">Contratistas</button><button role="tab" id="tR" aria-selected="false">Reporte semanal</button></nav>
+  <nav class="tabs" role="tablist"><button role="tab" id="tA" aria-selected="true">Actividades</button><button role="tab" id="tC" aria-selected="false">Contratistas</button><button role="tab" id="tE" aria-selected="false">Estadísticas</button><button role="tab" id="tR" aria-selected="false">Reporte semanal</button></nav>
 
   <section id="vA">
     <div class="filters">
@@ -44,6 +44,15 @@
   </section>
 
   <section id="vC" hidden><div id="tblC"></div></section>
+
+  <section id="vE" hidden>
+    <div class="stats">
+      <div class="card"><h3>Actividades por tipo</h3><div id="stTipo"></div></div>
+      <div class="card"><h3>Actividades por estado</h3><div id="stEstado"></div></div>
+      <div class="card"><h3>Contratistas con más actividades</h3><div id="stTop"></div></div>
+      <div class="card"><h3>Completadas por mes (últimos 6 meses)</h3><div id="stMes"></div></div>
+    </div>
+  </section>
 
   <section id="vR" hidden>
     <div class="rhead"><div><h2 id="rT">Reporte de gestión semanal</h2><p class="sub" id="rS"></p></div>

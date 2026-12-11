@@ -111,7 +111,40 @@ function renderC() {
     .join("")}</tbody></table>`;
 }
 
-function renderAll() { fillSelects(); renderPanel(); renderA(); renderC(); if (!$("vR").hidden) renderR(); }
+const TIPO_COLOR = { rev: "var(--v1)", gen: "var(--v2)", reu: "var(--v3)", cap: "var(--v4)" };
+const ESTADO_COLOR = { Pendiente: "var(--axis)", "En curso": "var(--blue)", "Con observaciones": "var(--amb)", Completada: "var(--g)" };
+function srow(label, value, max, color, pct) {
+  return `<div class="srow"><span class="sl">${esc(label)}</span><span class="strack"><i style="width:${max ? (value / max) * 100 : 0}%;background:${color}"></i></span><span class="sv">${value}${pct != null ? ` <small>(${pct}%)</small>` : ""}</span></div>`;
+}
+function renderStats() {
+  const all = Object.values(A);
+  if (!all.length) {
+    ["stTipo", "stEstado", "stTop", "stMes"].forEach((id) => ($(id).innerHTML = `<p class="empty">Aún no hay actividades registradas.</p>`));
+    return;
+  }
+  const total = all.length;
+  const byTipo = TIPOS.map(([k, n]) => [n, all.filter((a) => a.tipo === k).length, TIPO_COLOR[k]]);
+  const maxTipo = Math.max(1, ...byTipo.map((x) => x[1]));
+  $("stTipo").innerHTML = byTipo.map(([n, v, c]) => srow(n, v, maxTipo, c, total ? Math.round((v / total) * 100) : 0)).join("");
+
+  const byEstado = ESTADOS.map((e) => [e, all.filter((a) => a.estado === e).length, ESTADO_COLOR[e]]);
+  const maxEstado = Math.max(1, ...byEstado.map((x) => x[1]));
+  $("stEstado").innerHTML = byEstado.map(([n, v, c]) => srow(n, v, maxEstado, c, total ? Math.round((v / total) * 100) : 0)).join("");
+
+  const porC = {};
+  all.forEach((a) => { porC[a.contratista_id] = (porC[a.contratista_id] || 0) + 1; });
+  const top = Object.entries(porC).map(([id, v]) => [C[id]?.nombre || "Sin contratista", v]).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const maxTop = Math.max(1, ...top.map((x) => x[1]));
+  $("stTop").innerHTML = top.length ? top.map(([n, v]) => srow(n, v, maxTop, "var(--blue)")).join("") : `<p class="empty">Sin datos.</p>`;
+
+  const now = new Date(), meses = [];
+  for (let i = 5; i >= 0; i--) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); meses.push(`${d.getFullYear()}-${pad(d.getMonth() + 1)}`); }
+  const porMes = meses.map((m) => [`${MES[parseInt(m.slice(5)) - 1]} ${m.slice(0, 4)}`, all.filter((a) => a.estado === "Completada" && (a.fecha_fin || "").startsWith(m)).length]);
+  const maxMes = Math.max(1, ...porMes.map((x) => x[1]));
+  $("stMes").innerHTML = porMes.map(([n, v]) => srow(n, v, maxMes, "var(--g)")).join("");
+}
+
+function renderAll() { fillSelects(); renderPanel(); renderA(); renderC(); if (!$("vR").hidden) renderR(); if (!$("vE").hidden) renderStats(); }
 
 $("fT").innerHTML += TIPOS.map((t) => `<option value="${t[0]}">${t[1]}</option>`).join("");
 $("fE").innerHTML += ESTADOS.map((e) => `<option>${e}</option>`).join("");
@@ -215,12 +248,13 @@ $("pEdit").onclick = () => { $("dP").close(); openC(C[profileId]); };
 $("pSeeAll").onclick = () => { $("dP").close(); tab("a"); $("fC").value = profileId; renderA(); };
 
 function tab(v) {
-  const m = { a: ["tA", "vA"], c: ["tC", "vC"], r: ["tR", "vR"] };
+  const m = { a: ["tA", "vA"], c: ["tC", "vC"], e: ["tE", "vE"], r: ["tR", "vR"] };
   for (const k in m) { $(m[k][0]).setAttribute("aria-selected", k === v); $(m[k][1]).hidden = k !== v; }
-  try { history.replaceState(null, "", "#" + ({ a: "actividades", c: "contratistas", r: "reporte" }[v])); } catch (e) {}
+  try { history.replaceState(null, "", "#" + ({ a: "actividades", c: "contratistas", e: "estadisticas", r: "reporte" }[v])); } catch (e) {}
   if (v === "r") renderR();
+  if (v === "e") renderStats();
 }
-$("tA").onclick = () => tab("a"); $("tC").onclick = () => tab("c"); $("tR").onclick = () => tab("r");
+$("tA").onclick = () => tab("a"); $("tC").onclick = () => tab("c"); $("tE").onclick = () => tab("e"); $("tR").onclick = () => tab("r");
 
 document.body.addEventListener("click", async (e) => {
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
@@ -289,6 +323,7 @@ $("rCopy").onclick = async () => {
 $("logout").onclick = async () => { await signOut(auth); location.href = "/login.html"; };
 
 if (location.hash === "#contratistas") tab("c");
+else if (location.hash === "#estadisticas") tab("e");
 else if (location.hash === "#reporte") tab("r");
 
 onAuthStateChanged(auth, async (user) => {
