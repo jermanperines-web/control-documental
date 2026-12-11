@@ -22,18 +22,30 @@
   const app = initializeApp(firebaseConfig);
   const db = getFirestore(app);
   const COL = "registros";
+  let flushing = false;
+  async function flushPending() {
+    if (flushing) return;
+    let pend = [];
+    try { pend = JSON.parse(localStorage.getItem('sre_pending') || '[]'); } catch(e) {}
+    if (!pend.length) return;
+    flushing = true;
+    const left = [];
+    for (const r of pend) { const ok = await window._fb.save(r); if (!ok) left.push(r); }
+    localStorage.setItem('sre_pending', JSON.stringify(left));
+    flushing = false;
+  }
   window._fb = {
     async save(reg) {
       try { await addDoc(collection(db, COL), reg); return true; }
-      catch(e) { return false; }
+      catch(e) { window._fb.lastError = e.code || e.message; console.error('Firebase save', e); return false; }
     },
     async remove(fbId) {
       try { await deleteDoc(doc(db, COL, fbId)); return true; }
-      catch(e) { return false; }
+      catch(e) { window._fb.lastError = e.code || e.message; return false; }
     },
     async saveRec(year, obj) {
       try { await setDoc(doc(db, "recorrido", String(year)), { json: JSON.stringify(obj), ts: Date.now() }); return true; }
-      catch(e) { return false; }
+      catch(e) { window._fb.lastError = e.code || e.message; return false; }
     },
     listenRec(callback) {
       return onSnapshot(collection(db, "recorrido"), snap => {
@@ -55,13 +67,20 @@
         const data = [];
         snap.forEach(d => data.push({...d.data(), _fbId: d.id}));
         callback(data);
+      }, err => {
+        window._fb.lastError = err.code || err.message;
+        const ind = document.getElementById('fb-status');
+        if (ind) { ind.textContent = '🔴 Sin acceso a la nube (' + window._fb.lastError + ')'; ind.style.color = '#E8806A'; }
       });
     }
   };
   document.addEventListener('DOMContentLoaded', () => {
     if (typeof window.initCloudExtras === 'function') window.initCloudExtras();
     window._fb.listen(data => {
-      window.records = data;
+      flushPending();
+      let pend = [];
+      try { pend = JSON.parse(localStorage.getItem('sre_pending') || '[]'); } catch(e) {}
+      window.records = data.concat(pend);
       localStorage.setItem('sre_records', JSON.stringify(data));
       if (typeof renderTable === 'function') renderTable();
       if (typeof renderStats === 'function') renderStats();
@@ -922,7 +941,12 @@ async function subirDatos(){
   if(window._fb){
     const ok=await window._fb.save(reg);
     if(ok){limpiarFormulario();logAccion('registro',`Registro subido: ${nombre} ${apellidos}`);toast('success','✅',`Datos de ${nombre} ${apellidos} subidos a la nube`);}
-    else{records.push(reg);save();limpiarFormulario();toast('info','💾','Guardado localmente (sin conexión)');}
+    else{
+      try{const pd=JSON.parse(localStorage.getItem('sre_pending')||'[]');pd.push(reg);localStorage.setItem('sre_pending',JSON.stringify(pd));}catch(e){}
+      records.push(reg);save();limpiarFormulario();
+      const code=window._fb.lastError||'sin respuesta';
+      toast('error','⚠️',`No se pudo subir a la nube (${code}). Quedó guardado en este equipo y se enviará solo cuando funcione.`);
+    }
   } else {records.push(reg);save();limpiarFormulario();toast('success','✅',`Datos de ${nombre} ${apellidos} guardados`);}
 }
 
