@@ -336,14 +336,16 @@ $("pEdit").onclick = () => { if (!isAdmin) return; $("dP").close(); openC(C[prof
 $("pSeeAll").onclick = () => { $("dP").close(); tab("a"); $("fC").value = profileId; renderA(); };
 
 function tab(v) {
-  const m = { a: ["tA", "vA"], c: ["tC", "vC"], e: ["tE", "vE"], r: ["tR", "vR"], dt: ["tDT", "vDT"], de: ["tDE", "vDE"] };
+  const m = { a: ["tA", "vA"], c: ["tC", "vC"], e: ["tE", "vE"], r: ["tR", "vR"], dt: ["tDT", "vDT"], de: ["tDE", "vDE"], i: ["tI", "vI"] };
   for (const k in m) { $(m[k][0]).setAttribute("aria-selected", k === v); $(m[k][1]).hidden = k !== v; }
-  try { history.replaceState(null, "", "#" + ({ a: "actividades", c: "contratistas", e: "estadisticas", r: "reporte", dt: "doc-trabajadores", de: "doc-empresa" }[v])); } catch (e) {}
+  try { history.replaceState(null, "", "#" + ({ a: "actividades", c: "contratistas", e: "estadisticas", r: "reporte", dt: "doc-trabajadores", de: "doc-empresa", i: "indicadores" }[v])); } catch (e) {}
   if (v === "r") renderR();
   if (v === "e") renderStats();
+  if (v === "i") document.dispatchEvent(new CustomEvent("tab:indicadores"));
+  if (v === "dt" || v === "de") document.dispatchEvent(new CustomEvent("tab:doc-shown", { detail: v }));
 }
 $("tA").onclick = () => tab("a"); $("tC").onclick = () => tab("c"); $("tE").onclick = () => tab("e"); $("tR").onclick = () => tab("r");
-$("tDT").onclick = () => tab("dt"); $("tDE").onclick = () => tab("de");
+$("tDT").onclick = () => tab("dt"); $("tDE").onclick = () => tab("de"); $("tI").onclick = () => tab("i");
 
 document.body.addEventListener("click", async (e) => {
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
@@ -419,6 +421,7 @@ else if (location.hash === "#estadisticas") tab("e");
 else if (location.hash === "#reporte") tab("r");
 else if (location.hash === "#doc-trabajadores") tab("dt");
 else if (location.hash === "#doc-empresa") tab("de");
+else if (location.hash === "#indicadores") tab("i");
 
 onAuthStateChanged(auth, async (user) => {
   if (!user) { location.href = "/login.html"; return; }

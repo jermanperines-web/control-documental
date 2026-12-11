@@ -98,6 +98,74 @@ function missingDocs(docsMap) {
 }
 function pct1(n) { return n == null ? "s/d" : `${n.toFixed(1).replace(".", ",")}%`; }
 
+// ---------- agregados compartidos (histórico, Indicadores, gráficos en las tablas) ----------
+export const TRAB_KEYS = DOCS_TRAB.map((d) => d[0]).filter((k) => !EXCLUIR_PCT_TRAB.includes(k));
+export const EMP_KEYS = DOCS_EMP.map((d) => d[0]);
+export const BANDA_KEY = { "Acreditado": "acreditado", "Aceptable": "aceptable", "Parcial": "parcial", "Crítico": "critico", "Sin documentos": "sin_doc", "Sin datos": "sin_datos" };
+export const BANDAS = Object.values(BANDA_KEY);
+
+// Calcula, a partir de los datos ya cargados, el mismo agregado que se guarda como "foto"
+// diaria en gv_doc_historial y que alimenta la pestaña Indicadores y los gráficos.
+// Función pura (sin Firestore) para poder probarla con Node + datos reales.
+export function computeAgregados({ contratistas, docTrab, docEmp }) {
+  const cs = contratistas;
+  const trabajadores = Object.values(docTrab || {});
+  const trabPorEmpresa = {};
+  trabajadores.forEach((t) => { (trabPorEmpresa[t.contratista_id] ||= []).push(t); });
+
+  const bandasEmp = Object.fromEntries(BANDAS.map((b) => [b, 0]));
+  const bandasTrab = Object.fromEntries(BANDAS.map((b) => [b, 0]));
+  let gEmpVig = 0, gEmpApl = 0, gTrabVig = 0, gTrabApl = 0, g100 = 0, gParcial = 0, g0 = 0;
+  const empresas = {};
+
+  cs.forEach((c) => {
+    const re = cumpl(docEmp?.[c._id]?.docs, EMP_KEYS);
+    const ws = trabPorEmpresa[c._id] || [];
+    let trabVig = 0, trabApl = 0, trab100 = 0, trabParcial = 0, trab0 = 0;
+    ws.forEach((w) => {
+      const r = cumpl(w.docs, TRAB_KEYS);
+      trabVig += r.vig; trabApl += r.apl;
+      if (r.pct === 100) trab100++; else if (r.pct === 0) trab0++; else if (r.pct != null) trabParcial++;
+    });
+    const trabPct = trabApl ? Math.round((trabVig / trabApl) * 100) : null;
+    gEmpVig += re.vig; gEmpApl += re.apl; gTrabVig += trabVig; gTrabApl += trabApl;
+    g100 += trab100; gParcial += trabParcial; g0 += trab0;
+    bandasEmp[BANDA_KEY[semaforo(re.pct)[0]]]++;
+    bandasTrab[BANDA_KEY[semaforo(trabPct)[0]]]++;
+    empresas[c._id] = {
+      nombre: c.nombre,
+      empVig: re.vig, empApl: re.apl, empPct: re.pct,
+      trabVig, trabApl, trabPct, trabN: ws.length, trab100, trabParcial, trab0,
+    };
+  });
+
+  return {
+    fecha: new Date().toISOString().slice(0, 10),
+    global: {
+      empVig: gEmpVig, empApl: gEmpApl, empPct: gEmpApl ? Math.round((gEmpVig / gEmpApl) * 100) : null,
+      trabVig: gTrabVig, trabApl: gTrabApl, trabPct: gTrabApl ? Math.round((gTrabVig / gTrabApl) * 100) : null,
+      nEmpresas: cs.length, nTrabajadores: trabajadores.length, trab100: g100, trabParcial: gParcial, trab0: g0,
+    },
+    bandas: { empresa: bandasEmp, trabajadores: bandasTrab },
+    empresas,
+  };
+}
+
+// Cumplimiento global por tipo de documento (de trabajador), para el gráfico 2.7.
+export function cumplimientoPorTipoDocumento(docTrab) {
+  const trabajadores = Object.values(docTrab || {});
+  return TRAB_KEYS.map((k) => {
+    const def = DOCS_TRAB.find((d) => d[0] === k);
+    let vig = 0, apl = 0;
+    trabajadores.forEach((w) => {
+      const v = w.docs?.[k];
+      if (!v || v === "No aplica") return;
+      apl++; if (v === "Documento al día") vig++;
+    });
+    return { key: k, label: SHORT_LABEL[k] || def[1], vig, apl, pct: apl ? Math.round((vig / apl) * 100) : null };
+  }).sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1));
+}
+
 // ---------- utilidades de dibujo ----------
 function newDoc(jsPDFCtor) {
   const doc = new jsPDFCtor({ unit: "mm", format: "a4" });
@@ -201,7 +269,7 @@ function parrafo(doc, y, text, opts = {}) {
 }
 
 // ---------- construcción del informe ----------
-export function buildReport({ jsPDFCtor, contratistas, docTrab, docEmp, fecha }) {
+export function buildReport({ jsPDFCtor, contratistas, docTrab, docEmp, fecha, chartImages, historialRef }) {
   const doc = newDoc(jsPDFCtor);
   const cs = [...contratistas].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
   const trabajadores = Object.values(docTrab || {});
@@ -273,6 +341,35 @@ export function buildReport({ jsPDFCtor, contratistas, docTrab, docEmp, fecha })
     colWidths: [70, 56, 56],
   });
 
+  // ---- gráficos (si vienen renderizados desde el navegador) ----
+  if (chartImages) {
+    const graficos = [
+      ["rankingEmpresa", "Cumplimiento documental por empresa"],
+      ["volumenTrabajadores", "Documentos vigentes y faltantes por empresa"],
+      ["composicionDotacion", "Composición de la dotación por estado de acreditación"],
+      ["dotacionTop15", "Dotación por empresa contratista (15 mayores)"],
+      ["brechaGlobal", "Brecha documental global"],
+      ["semaforoGlobal", "Semáforo de acreditación"],
+      ["cumplimientoTipo", "Cumplimiento por tipo de documento"],
+    ];
+    let gi = 0;
+    graficos.forEach(([key, label]) => {
+      const img = chartImages[key];
+      if (!img || !img.src) return;
+      gi++;
+      y = addPage(doc, `2.${gi} ${label}`);
+      doc.setFont(undefined, "bold"); doc.setFontSize(13); doc.text(`2.${gi}  ${label}`, M, y); y += 8;
+      try {
+        const maxW = PW - M * 2, maxH = FOOT_Y - y - 6;
+        let w = maxW, h = (img.height / img.width) * w;
+        if (h > maxH) { h = maxH; w = (img.width / img.height) * h; }
+        doc.addImage(img.src, "PNG", M + (maxW - w) / 2, y, w, h);
+      } catch (e) {
+        parrafo(doc, y, "(No se pudo incrustar este gráfico en el PDF.)");
+      }
+    });
+  }
+
   // ---- ranking doc. empresa ----
   y = addPage(doc, "Ranking — Documentación de empresa");
   y = drawTable(doc, {
@@ -297,6 +394,26 @@ export function buildReport({ jsPDFCtor, contratistas, docTrab, docEmp, fecha })
     colWidths: [70, 26, 36, 20, 30],
   });
 
+  // ---- evolución semanal y mensual (si hay histórico con antigüedad suficiente) ----
+  if (historialRef && (historialRef.semana || historialRef.mes)) {
+    y = addPage(doc, "Evolución semanal y mensual");
+    y = parrafo(doc, y + 2,
+      `Variación del cumplimiento documental de trabajadores por empresa, comparado con la foto guardada hace aproximadamente una semana${historialRef.semana ? ` (${historialRef.semana.fecha})` : " (aún sin datos de hace 7 días)"} y hace un mes${historialRef.mes ? ` (${historialRef.mes.fecha})` : " (aún sin datos de hace 30 días)"}.`);
+    const fmtVar = (d) => d == null ? "s/d" : `${d > 0 ? "+" : ""}${d} pts`;
+    y = drawTable(doc, {
+      y,
+      head: ["Contratista", "% hoy", "Variación semanal", "Variación mensual"],
+      rows: rollupSorted.map((r) => {
+        const antSemana = historialRef.semana?.empresas?.[r.c._id]?.trabPct;
+        const antMes = historialRef.mes?.empresas?.[r.c._id]?.trabPct;
+        const dSemana = r.pct == null || antSemana == null ? null : r.pct - antSemana;
+        const dMes = r.pct == null || antMes == null ? null : r.pct - antMes;
+        return [r.c.nombre, pct1(r.pct), fmtVar(dSemana), fmtVar(dMes)];
+      }),
+      colWidths: [84, 22, 40, 40],
+    });
+  }
+
   // ---- detalle por contratista ----
   let idx = 0;
   cs.forEach((c) => {
@@ -315,8 +432,8 @@ export function buildReport({ jsPDFCtor, contratistas, docTrab, docEmp, fecha })
     const pctT = aplT ? Math.round((vigT / aplT) * 100) : null;
     const emp = empRows.find((r) => r.c._id === c._id);
 
-    y = addPage(doc, `3.${idx} ${c.nombre}`);
-    doc.setFont(undefined, "bold"); doc.setFontSize(13); doc.text(`3.${idx}  ${c.nombre}`, M, y); y += 7;
+    y = addPage(doc, `4.${idx} ${c.nombre}`);
+    doc.setFont(undefined, "bold"); doc.setFontSize(13); doc.text(`4.${idx}  ${c.nombre}`, M, y); y += 7;
     doc.setFont(undefined, "normal"); doc.setFontSize(9.5);
     doc.text(`Trabajadores: ${ws.length}    |    Documentos vigentes: ${vigT} de ${aplT}    |    Cumplimiento: ${pct1(pctT)}`, M, y);
     y += 3;

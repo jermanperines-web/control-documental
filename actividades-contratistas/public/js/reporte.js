@@ -4,7 +4,9 @@
 // mantiene sus propias suscripciones a Firestore para no acoplarse a docs.js.
 import { auth, db, onAuthStateChanged, collection, onSnapshot } from "/js/firebase-init.js";
 import { jsPDF } from "https://cdn.jsdelivr.net/npm/jspdf@2.5.1/+esm";
-import { buildReport } from "./reporte-engine.js";
+import { buildReport, computeAgregados } from "./reporte-engine.js";
+import { allConfigs, renderToImage } from "./charts.js";
+import { balance as historialBalance } from "./historial.js";
 
 const COL_C = "gv_contratistas";
 const COL_DT = "gv_doc_trab";
@@ -33,12 +35,27 @@ btn?.addEventListener("click", async () => {
   const txt = btn.textContent;
   btn.textContent = "Generando…";
   try {
+    const agregados = computeAgregados({ contratistas: Object.values(C), docTrab: DT, docEmp: DE });
+    const cfgs = allConfigs(agregados, DT);
+    const alto = (n, min, max) => Math.max(min, Math.min(max, 70 + n * 13));
+    const chartImages = {
+      rankingEmpresa: await renderToImage(cfgs.rankingEmpresa, { width: 900, height: alto(cfgs.rankingEmpresa.data.labels.length, 300, 900) }),
+      volumenTrabajadores: await renderToImage(cfgs.volumenTrabajadores, { width: 900, height: alto(cfgs.volumenTrabajadores.data.labels.length, 300, 900) }),
+      composicionDotacion: await renderToImage(cfgs.composicionDotacion, { width: 900, height: 420 }),
+      dotacionTop15: await renderToImage(cfgs.dotacionTop15, { width: 800, height: 420 }),
+      brechaGlobal: await renderToImage(cfgs.brechaGlobal, { width: 900, height: 160 }),
+      semaforoGlobal: await renderToImage(cfgs.semaforoGlobal, { width: 700, height: 380 }),
+      cumplimientoTipo: await renderToImage(cfgs.cumplimientoTipo, { width: 800, height: 420 }),
+    };
+    const historialRef = historialBalance(agregados.fecha);
     const doc = buildReport({
       jsPDFCtor: jsPDF,
       contratistas: Object.values(C),
       docTrab: DT,
       docEmp: DE,
       fecha: fechaLarga(),
+      chartImages,
+      historialRef,
     });
     const hoy = new Date().toISOString().slice(0, 10);
     doc.save(`Informe Acreditacion Contratistas ${hoy}.pdf`);
