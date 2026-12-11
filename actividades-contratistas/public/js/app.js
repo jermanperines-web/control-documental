@@ -312,13 +312,14 @@ $("pEdit").onclick = () => { if (!isAdmin) return; $("dP").close(); openC(C[prof
 $("pSeeAll").onclick = () => { $("dP").close(); tab("a"); $("fC").value = profileId; renderA(); };
 
 function tab(v) {
-  const m = { a: ["tA", "vA"], c: ["tC", "vC"], e: ["tE", "vE"], r: ["tR", "vR"] };
+  const m = { a: ["tA", "vA"], c: ["tC", "vC"], e: ["tE", "vE"], r: ["tR", "vR"], dt: ["tDT", "vDT"], de: ["tDE", "vDE"] };
   for (const k in m) { $(m[k][0]).setAttribute("aria-selected", k === v); $(m[k][1]).hidden = k !== v; }
-  try { history.replaceState(null, "", "#" + ({ a: "actividades", c: "contratistas", e: "estadisticas", r: "reporte" }[v])); } catch (e) {}
+  try { history.replaceState(null, "", "#" + ({ a: "actividades", c: "contratistas", e: "estadisticas", r: "reporte", dt: "doc-trabajadores", de: "doc-empresa" }[v])); } catch (e) {}
   if (v === "r") renderR();
   if (v === "e") renderStats();
 }
 $("tA").onclick = () => tab("a"); $("tC").onclick = () => tab("c"); $("tE").onclick = () => tab("e"); $("tR").onclick = () => tab("r");
+$("tDT").onclick = () => tab("dt"); $("tDE").onclick = () => tab("de");
 
 document.body.addEventListener("click", async (e) => {
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
@@ -392,6 +393,8 @@ $("logout").onclick = async () => { await signOut(auth); location.href = "/login
 if (location.hash === "#contratistas") tab("c");
 else if (location.hash === "#estadisticas") tab("e");
 else if (location.hash === "#reporte") tab("r");
+else if (location.hash === "#doc-trabajadores") tab("dt");
+else if (location.hash === "#doc-empresa") tab("de");
 
 onAuthStateChanged(auth, async (user) => {
   if (!user) { location.href = "/login.html"; return; }
