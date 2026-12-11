@@ -10,7 +10,8 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import { getFirestore, collection, addDoc, deleteDoc, doc, setDoc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getFirestore, collection, addDoc, deleteDoc, doc, setDoc, updateDoc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, updatePassword } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
   const firebaseConfig = {
     apiKey: "AIzaSyDaIRzf5XLGIfDzf8AzlrHMXc-PvRQDgEg",
     authDomain: "registro-eventos-iglesia.firebaseapp.com",
@@ -21,6 +22,7 @@
   };
   const app = initializeApp(firebaseConfig);
   const db = getFirestore(app);
+  const auth = getAuth(app);
   const COL = "registros";
   let flushing = false;
   async function flushPending() {
@@ -35,6 +37,19 @@
     flushing = false;
   }
   window._fb = {
+    async login(email, pass) {
+      try { await signInWithEmailAndPassword(auth, email, pass); return { ok: true }; }
+      catch(e) { return { ok: false, code: e.code || e.message }; }
+    },
+    async logout() { try { await signOut(auth); } catch(e) {} },
+    async changePassword(np) {
+      try { await updatePassword(auth.currentUser, np); return { ok: true }; }
+      catch(e) { return { ok: false, code: e.code || e.message }; }
+    },
+    async setEstado(fbId, estado) {
+      try { await updateDoc(doc(db, COL, fbId), { estadoEspiritual: estado }); return true; }
+      catch(e) { window._fb.lastError = e.code || e.message; return false; }
+    },
     async save(reg) {
       try { await addDoc(collection(db, COL), reg); return true; }
       catch(e) { window._fb.lastError = e.code || e.message; console.error('Firebase save', e); return false; }
@@ -74,9 +89,11 @@
       });
     }
   };
-  document.addEventListener('DOMContentLoaded', () => {
-    if (typeof window.initCloudExtras === 'function') window.initCloudExtras();
-    window._fb.listen(data => {
+  let unsubs = [];
+  function stopSync() { unsubs.forEach(u => { try { u(); } catch(e) {} }); unsubs = []; }
+  function startSync() {
+    stopSync();
+    unsubs.push(window._fb.listen(data => {
       flushPending();
       let pend = [];
       try { pend = JSON.parse(localStorage.getItem('sre_pending') || '[]'); } catch(e) {}
@@ -87,6 +104,22 @@
       if (typeof renderCalendar === 'function') renderCalendar();
       const ind = document.getElementById('fb-status');
       if (ind) { ind.textContent = '🟢 En línea'; ind.style.color = '#7ECF99'; }
+    }));
+    if (typeof window.initCloudExtras === 'function') {
+      const u = window.initCloudExtras();
+      if (Array.isArray(u)) unsubs.push(...u);
+    }
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    flushPending();
+    window.addEventListener('online', flushPending);
+    onAuthStateChanged(auth, user => {
+      if (user) startSync();
+      else {
+        stopSync();
+        window.records = [];
+        try { localStorage.removeItem('sre_records'); } catch(e) {}
+      }
     });
   });
 </script>
@@ -400,7 +433,8 @@
   <div class="admin-login">
     <div class="admin-login-card">
       <h2>🔐 Administrador</h2>
-      <p>Ingrese la contraseña para acceder al panel</p>
+      <p>Ingrese su correo y contraseña para acceder al panel</p>
+      <div class="form-group" style="margin-bottom:1rem"><label>Correo</label><input type="email" id="admin-email" placeholder="correo@ejemplo.com" autocomplete="username"></div>
       <div class="form-group" style="margin-bottom:1.2rem"><label>Contraseña</label><input type="password" id="admin-pass" placeholder="Contraseña" onkeydown="if(event.key==='Enter')checkAdminPass()"></div>
       <button class="btn btn-primary" style="width:100%" onclick="checkAdminPass()">Ingresar</button>
     </div>
@@ -415,7 +449,7 @@
     </div>
     <div style="display:flex;align-items:center;gap:1rem">
       <span id="fb-status" style="font-size:0.75rem;color:var(--text-muted)">⏳ Conectando...</span>
-      <button class="btn-back" onclick="showScreen('selector')">← Salir</button>
+      <button class="btn-back" onclick="adminLogout()">← Salir</button>
     </div>
   </header>
   <div class="admin-layout">
@@ -851,7 +885,14 @@ function showScreen(name){
   else{const el=document.getElementById('screen-'+name);el.style.display='';el.classList.add('active');}
 }
 
-function showAdminLogin(){showScreen('admin-login');document.getElementById('admin-pass').value='';}
+function showAdminLogin(){
+  showScreen('admin-login');document.getElementById('admin-pass').value='';
+  try{document.getElementById('admin-email').value=localStorage.getItem('sre_admin_email')||'';}catch(e){}
+}
+async function adminLogout(){
+  if(window._fb&&window._fb.logout)await window._fb.logout();
+  showScreen('selector');
+}
 let cloudCfg = null;
 async function sha(t){
   try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}
@@ -862,8 +903,23 @@ async function checkPass(input,hashField,plain){
   return input===plain;
 }
 async function checkAdminPass(){
-  if(await checkPass(document.getElementById('admin-pass').value,'passHash',adminPass)){showScreen('admin');refreshAdmin();logAccion('acceso','Acceso al panel de administrador');}
-  else toast('error','❌','Contraseña incorrecta');
+  const email=document.getElementById('admin-email').value.trim();
+  const pass=document.getElementById('admin-pass').value;
+  if(!email||!pass){toast('error','⚠️','Ingrese correo y contraseña');return;}
+  if(!window._fb||!window._fb.login){toast('error','⚠️','Sin conexión con la nube. Revise internet y recargue.');return;}
+  toast('info','⏳','Verificando...');
+  const r=await window._fb.login(email,pass);
+  if(r.ok){
+    try{localStorage.setItem('sre_admin_email',email);}catch(e){}
+    showScreen('admin');refreshAdmin();logAccion('acceso','Acceso al panel de administrador');
+  } else {
+    const c=r.code||'';
+    let m='Correo o contraseña incorrectos';
+    if(c.includes('operation-not-allowed'))m='Falta activar Correo/Contraseña en Firebase (Authentication)';
+    else if(c.includes('network'))m='Sin conexión a internet';
+    else if(c.includes('too-many'))m='Demasiados intentos. Espere unos minutos';
+    toast('error','❌',m);
+  }
 }
 
 async function unlockConfig(){
@@ -1140,16 +1196,19 @@ function exportWord(){
   toast('success','📘','Word descargado');
 }
 
-function changePassword(){
+async function changePassword(){
   const np=document.getElementById('new-pass').value;
   const cp=document.getElementById('confirm-pass').value;
   if(!np){toast('error','⚠️','Ingrese contraseña');return;}
   if(np!==cp){toast('error','⚠️','No coinciden');return;}
-  if(np.length<4){toast('error','⚠️','Mínimo 4 caracteres');return;}
-  adminPass=np;localStorage.setItem('sre_pass',np);
-  syncClaves({_plain:np,field:'passHash'});
-  document.getElementById('new-pass').value='';document.getElementById('confirm-pass').value='';
-  toast('success','🔑','Contraseña actualizada');
+  if(np.length<6){toast('error','⚠️','Mínimo 6 caracteres');return;}
+  const r=await window._fb.changePassword(np);
+  if(r.ok){
+    document.getElementById('new-pass').value='';document.getElementById('confirm-pass').value='';
+    toast('success','🔑','Contraseña actualizada');
+  } else if((r.code||'').includes('requires-recent-login')){
+    toast('error','⚠️','Salga e ingrese de nuevo al panel y repita el cambio');
+  } else toast('error','⚠️','No se pudo cambiar: '+(r.code||'error'));
 }
 
 async function resetYear(){
@@ -1573,10 +1632,7 @@ function cambiarEstado(id, nuevoEstado) {
   rec.estadoEspiritual = nuevoEstado;
   // Actualizar en Firebase si tiene _fbId
   if (rec._fbId && window._fb) {
-    import("https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js").then(({getFirestore, doc, updateDoc}) => {
-      const db2 = getFirestore();
-      updateDoc(doc(db2, "registros", rec._fbId), { estadoEspiritual: nuevoEstado });
-    }).catch(()=>{});
+    window._fb.setEstado(rec._fbId, nuevoEstado);
   }
   save();
   renderSeguimiento();
@@ -2052,8 +2108,10 @@ function pushRecCloud(yr, now) {
 }
 let recFirstSync = true;
 function initCloudExtras() {
-  if (!window._fb || !window._fb.listenRec) return;
-  window._fb.listenRec((remote, pending) => {
+  if (!window._fb || !window._fb.listenRec) return [];
+  recFirstSync = true;
+  const unsubs = [];
+  unsubs.push(window._fb.listenRec((remote, pending) => {
     if (!remote || pending) return;
     // Migrar a la nube lo que solo existe en este dispositivo
     if (recFirstSync) {
@@ -2071,8 +2129,9 @@ function initCloudExtras() {
       if (typing) { const yr = getRecYear(); renderRecResumen(yr); }
       else { initRecYears(); loadRecorrido(); }
     }
-  });
-  if (window._fb.listenCfg) window._fb.listenCfg(c => { cloudCfg = c; });
+  }));
+  if (window._fb.listenCfg) unsubs.push(window._fb.listenCfg(c => { cloudCfg = c; }));
+  return unsubs;
 }
 window.initCloudExtras = initCloudExtras;
 
