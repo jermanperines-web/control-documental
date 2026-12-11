@@ -119,7 +119,8 @@ export function cfgComposicionDotacion(agregados, { onClick } = {}) {
       ],
     },
     options: {
-      scales: { x: { stacked: true, ticks: { autoSkip: false } }, y: { stacked: true, title: { display: true, text: "N° trabajadores" } } },
+      indexAxis: "y",
+      scales: { x: { stacked: true, title: { display: true, text: "N° trabajadores" } }, y: { stacked: true } },
       plugins: { title: titulo("Composición de la dotación por estado de acreditación"), legend: { display: true } },
       onClick: onClick ? (evt, els) => { if (els.length) onClick(rows[els[0].index].id); } : undefined,
     },
