@@ -69,6 +69,13 @@ dialog form{padding:22px;display:grid;gap:12px}
 .legend{display:flex;flex-wrap:wrap;gap:10px 16px;margin-top:10px;font-size:13px;color:var(--mute)}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.chartgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:16px;margin:12px 0}
+.chartbox{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;position:relative}
+.balrow{display:flex;gap:6px;align-items:baseline}
+.bal{font-size:12px;font-weight:600;padding:1px 7px;border-radius:999px}
+.bal.up{background:var(--mist);color:var(--g)}
+.bal.down{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}
+.bal.flat{background:var(--line);color:var(--mute)}
 .docgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;max-height:52vh;overflow:auto;padding:4px 2px;margin:4px 0}
 .docrow{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
 .docrow select{min-height:40px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card);color:var(--ink);font-size:13px}
