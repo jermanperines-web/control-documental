@@ -50,7 +50,12 @@ y abre http://localhost:8080/login.html.
 - `public/index.html`: la app (panel, actividades, contratistas, reporte semanal).
 - `public/js/firebase-init.js`: conexión a Firebase y funciones de guardado
   (`fbSave`/`fbGet`/`fbGetAll`/`fbDelete`).
-- `public/js/app.js`: toda la lógica de la app.
+- `public/js/app.js`: lógica de actividades, contratistas, estadísticas y reporte.
+- `public/js/matriz.js`: pestaña "Matriz de prioridades" (Matriz de Eisenhower con
+  calendario, delegación y vista Equipo), con interfaz distinta para administrador y
+  usuario.
+- `firestore.rules`: reglas de seguridad completas (publicar con
+  `firebase deploy --only firestore:rules`).
 
 ## Seguridad
 
