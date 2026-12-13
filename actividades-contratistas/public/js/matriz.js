@@ -413,7 +413,42 @@ $("mxGrid").addEventListener("drop", (e) => {
   guard(() => saveFull(T[t._id]));
 });
 
-document.addEventListener("tab:matriz", () => renderAll());
+document.addEventListener("tab:matriz", () => {
+  renderAll();
+  // La pestaña queda bajo el panel verde: bajar hasta la matriz para que se vea.
+  requestAnimationFrame(() => $("vM").scrollIntoView({ behavior: "smooth", block: "start" }));
+});
+
+// Importar el .json que descarga "💾 Exportar" del prototipo (matriz-eisenhower.html).
+// Formato: { q1: [{ id, text, done, date, delegate, status, evidence }], q2: [...], ... }
+$("mxImp").onclick = () => $("mxImpF").click();
+$("mxImpF").addEventListener("change", async (e) => {
+  const file = e.target.files[0]; e.target.value = "";
+  if (!file) return;
+  let data;
+  try { data = JSON.parse(await file.text()); } catch { flash("El archivo no es un .json válido."); return; }
+  const dueno = target();
+  const safe = (x) => String(x || "").replace(/[^A-Za-z0-9_-]/g, "_");
+  const byName = (n) => people().find((p) => p.split("@")[0].toLowerCase() === n.toLowerCase() || nameOf(p).toLowerCase() === n.toLowerCase());
+  const tasks = [];
+  QUADS.forEach((q) => (Array.isArray(data[q]) ? data[q] : []).forEach((t) => {
+    if (!t || typeof t.text !== "string" || !t.text.trim()) return;
+    const estado = t.done || t.status === "completada" ? "completada" : t.status === "en_progreso" ? "en_progreso" : "pendiente";
+    const delA = t.delegate ? byName(t.delegate.trim()) : "";
+    tasks.push({
+      _id: `imp_${safe(dueno.split("@")[0])}_${safe(t.id) || Math.random().toString(36).slice(2, 10)}`,
+      texto: t.text.trim().slice(0, 200), cuadrante: q, fecha: /^\d{4}-\d{2}-\d{2}$/.test(t.date || "") ? t.date : "",
+      duenio: dueno, creadoPor: me, estado, evidencia: String(t.evidence || "").slice(0, 2000),
+      delegadoA: delA && delA !== dueno ? delA : "", delegadoNombre: delA ? "" : String(t.delegate || "").trim().slice(0, 80),
+    });
+  }));
+  if (!tasks.length) { flash("El archivo no tiene tareas del prototipo."); return; }
+  const dest = dueno === me ? "tu matriz" : "la matriz de " + nameOf(dueno);
+  if (!confirm(`Se importarán ${tasks.length} tareas a ${dest}. Si ya importaste este archivo antes, las mismas tareas se actualizan (no se duplican). ¿Continuar?`)) return;
+  let ok = 0, fail = 0;
+  for (const t of tasks) { try { await saveFull(t); ok++; } catch (err) { console.error(err); fail++; } }
+  flash(`Importadas ${ok} tareas${fail ? `, ${fail} no se pudieron guardar` : ""}.`);
+});
 
 // ---------- Sesión ----------
 onAuthStateChanged(auth, async (user) => {
