@@ -5,6 +5,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
   getFirestore, collection, doc, setDoc, getDoc, getDocs, deleteDoc, onSnapshot,
+  query, where, updateDoc,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import {
   getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged,
@@ -24,6 +25,7 @@ export const db = getFirestore(app);
 export const auth = getAuth(app);
 export {
   collection, doc, setDoc, getDoc, getDocs, deleteDoc, onSnapshot,
+  query, where, updateDoc,
   signInWithEmailAndPassword, signOut, onAuthStateChanged,
 };
 

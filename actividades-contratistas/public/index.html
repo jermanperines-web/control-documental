@@ -31,7 +31,7 @@
 </div></section>
 
 <main class="band"><div class="wrap">
-  <nav class="tabs" role="tablist"><button role="tab" id="tA" aria-selected="true">Actividades</button><button role="tab" id="tC" aria-selected="false">Contratistas</button><button role="tab" id="tE" aria-selected="false">Estadísticas</button><button role="tab" id="tR" aria-selected="false">Reporte semanal</button><button role="tab" id="tDT" aria-selected="false">Doc. Trabajadores</button><button role="tab" id="tDE" aria-selected="false">Doc. Empresa</button><button role="tab" id="tI" aria-selected="false">Indicadores</button></nav>
+  <nav class="tabs" role="tablist"><button role="tab" id="tA" aria-selected="true">Actividades</button><button role="tab" id="tC" aria-selected="false">Contratistas</button><button role="tab" id="tE" aria-selected="false">Estadísticas</button><button role="tab" id="tR" aria-selected="false">Reporte semanal</button><button role="tab" id="tDT" aria-selected="false">Doc. Trabajadores</button><button role="tab" id="tDE" aria-selected="false">Doc. Empresa</button><button role="tab" id="tI" aria-selected="false">Indicadores</button><button role="tab" id="tM" aria-selected="false">Matriz de prioridades</button></nav>
 
   <section id="vA">
     <div class="filters">
@@ -118,6 +118,58 @@
       <div class="chartbox"><canvas id="chCumplimientoTipo" height="320"></canvas></div>
     </div>
   </section>
+  <section id="vM" hidden>
+    <div class="mx-head">
+      <div>
+        <h2 class="mx-title"><span class="mx-dots"><i class="q1"></i><i class="q2"></i><i class="q3"></i><i class="q4"></i></span>Matriz de Eisenhower</h2>
+        <p class="sub" id="mxSub">Prioriza, agenda y delega tus tareas con seguimiento.</p>
+      </div>
+      <label class="finline mx-admin" id="mxWhoL">Ver matriz de
+        <select id="mxWho" aria-label="Ver matriz de"></select>
+      </label>
+    </div>
+    <nav class="mx-tabs" role="tablist" aria-label="Vistas de la matriz">
+      <button type="button" data-mxv="matriz" aria-selected="true">📋 Matriz</button>
+      <button type="button" data-mxv="calendario" aria-selected="false">📅 Calendario</button>
+      <button type="button" data-mxv="delegacion" aria-selected="false">🤝 Delegación</button>
+      <button type="button" data-mxv="equipo" aria-selected="false" class="mx-admin">👥 Equipo</button>
+    </nav>
+
+    <div data-mxp="matriz">
+      <form class="mx-quick" id="mxQuick">
+        <input id="mxQText" placeholder="Escribe una nueva tarea…" autocomplete="off" maxlength="200" aria-label="Nueva tarea">
+        <select id="mxQQuad" aria-label="Cuadrante"><option value="q1">Hacer (Q1)</option><option value="q2">Programar (Q2)</option><option value="q3">Delegar (Q3)</option><option value="q4">Eliminar (Q4)</option></select>
+        <button class="pri" type="submit" id="mxQBtn">Agregar</button>
+      </form>
+      <div class="mx-kpis" id="mxKpis"></div>
+      <div class="mx-prog" id="mxProg"></div>
+      <div class="mx-grid" id="mxGrid"></div>
+      <p class="note">💡 Arrastra una tarea a otro cuadrante para cambiar su prioridad, o ábrela con ✎ para editarla.</p>
+    </div>
+
+    <div data-mxp="calendario" hidden>
+      <div class="mx-cal-head">
+        <h3 id="mxCalT">—</h3>
+        <div class="filters" style="margin:0"><button type="button" id="mxCalPrev" aria-label="Mes anterior">‹</button><button type="button" id="mxCalHoy">Hoy</button><button type="button" id="mxCalNext" aria-label="Mes siguiente">›</button><button type="button" class="pri" id="mxCalAdd">＋ Agendar</button></div>
+      </div>
+      <div class="mx-cal" id="mxCal"></div>
+      <div id="mxDay"></div>
+    </div>
+
+    <div data-mxp="delegacion" hidden>
+      <div class="mx-kpis" id="mxDelK"></div>
+      <div class="filters">
+        <select id="mxDelF" aria-label="Filtrar delegación"></select>
+        <button type="button" class="pri" id="mxDelAdd">＋ Nueva delegación</button>
+      </div>
+      <ul class="mx-del" id="mxDel"></ul>
+    </div>
+
+    <div data-mxp="equipo" hidden>
+      <p class="sub" style="margin-bottom:12px">Avance de cada persona en su matriz. Haz clic en "Ver matriz" para revisarla o asignarle tareas.</p>
+      <div id="mxTeam"></div>
+    </div>
+  </section>
 </div></main>
 
 <dialog id="dA"><form id="fmA">
@@ -177,10 +229,24 @@
   <div class="row"><button type="button" data-close>Cancelar</button><button class="pri" type="submit">Guardar</button></div>
 </form></dialog>
 
+<dialog id="dM"><form id="fmM">
+  <h2 id="dMt">Tarea</h2>
+  <p class="note" id="dMinfo"></p>
+  <label>Tarea<input id="mT" required maxlength="200" placeholder="Describe la tarea…"></label>
+  <div class="two"><label>Cuadrante<select id="mQ"><option value="q1">Hacer (Q1) · urgente e importante</option><option value="q2">Programar (Q2) · importante, no urgente</option><option value="q3">Delegar (Q3) · urgente, no importante</option><option value="q4">Eliminar (Q4) · ni urgente ni importante</option></select></label><label>Fecha (para agendar)<input id="mF" type="date"></label></div>
+  <label id="mOwnL">Matriz de (responsable)<select id="mOwn"></select></label>
+  <div class="two"><label>Delegar a<select id="mDel"></select></label><label id="mDelNL">Nombre de la persona<input id="mDelN" maxlength="80" placeholder="Si no tiene cuenta en la app"></label></div>
+  <div class="two"><label>Estado<select id="mE"><option value="pendiente">Pendiente</option><option value="en_progreso">En progreso</option><option value="completada">Completada</option></select></label><span></span></div>
+  <label>Evidencia de lo realizado<textarea id="mEv" rows="3" maxlength="2000" placeholder="Qué se hizo, enlace al documento, correo enviado…"></textarea></label>
+  <p class="err" id="mErr" role="alert"></p>
+  <div class="row"><button type="button" class="mx-danger" id="mRm">Eliminar</button><span style="flex:1"></span><button type="button" data-close>Cancelar</button><button class="pri" type="submit">Guardar</button></div>
+</form></dialog>
+
 <div id="toast" role="status"><span id="toastT"></span></div>
 <script type="module" src="/js/app.js"></script>
 <script type="module" src="/js/docs.js"></script>
 <script type="module" src="/js/reporte.js"></script>
 <script type="module" src="/js/indicadores.js"></script>
+<script type="module" src="/js/matriz.js"></script>
 </body>
 </html>
