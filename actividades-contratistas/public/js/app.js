@@ -5,10 +5,13 @@ import {
 
 const COL_C = "gv_contratistas";
 const COL_A = "gv_actividades";
+const COL_T = "gv_tipos";
 const ADMIN_EMAIL = "jermanperines@gmail.com";
 let isAdmin = true;
 
-const TIPOS = [
+// Tipos iniciales: se usan como valor por defecto hasta que llegue la primera
+// instantánea de Firestore, y para sembrar la colección gv_tipos si está vacía.
+const TIPOS_SEED = [
   ["rev", "Revisión de documentos", "N.º de documentos"],
   ["gen", "Generación de documentos", "Documento generado"],
   ["reu", "Reunión de seguimiento", "Modalidad o lugar"],
@@ -16,6 +19,8 @@ const TIPOS = [
   ["reu_sem", "Reunión semanal de avances", "Temas tratados"],
   ["rep_tazki", "Reporte estado documental Tazki", "Resumen enviado"],
 ];
+let TIPOS = TIPOS_SEED;
+const paletteSlot = (i) => "v" + ((i % 8) + 1);
 const ESTADOS = ["Pendiente", "En curso", "Con observaciones", "Completada"];
 const DOC_GEN = [
   "Reglamento Interno de Higiene y Seguridad (RIOHS)",
@@ -43,8 +48,16 @@ const fmt = (s) => { if (!s) return ""; const [y, m, d] = s.split("-").map(Numbe
 const tipoN = (k) => (TIPOS.find((t) => t[0] === k) || [k, k])[1];
 const tipoDet = (k) => (TIPOS.find((t) => t[0] === k) || [])[2] || "Detalle";
 
-let C = {}, A = {};
-let unsubC = null, unsubA = null;
+let C = {}, A = {}, T = {};
+let unsubC = null, unsubA = null, unsubT = null;
+
+function rebuildTipos() {
+  const entries = Object.entries(T);
+  if (!entries.length) return;
+  entries.sort((a, b) => (a[1].orden ?? 0) - (b[1].orden ?? 0));
+  TIPOS = entries.map(([k, v]) => [k, v.nombre, v.detalle || "Detalle"]);
+  TIPO_COLOR = Object.fromEntries(entries.map(([k, v]) => [k, `var(--${v.color || "v1"})`]));
+}
 
 let toastTimer;
 function flash(msg) {
@@ -140,7 +153,7 @@ function renderC() {
     .join("")}</tbody></table>`;
 }
 
-const TIPO_COLOR = { rev: "var(--v1)", gen: "var(--v2)", reu: "var(--v3)", cap: "var(--v4)", reu_sem: "var(--v5)", rep_tazki: "var(--v6)" };
+let TIPO_COLOR = Object.fromEntries(TIPOS_SEED.map(([k], i) => [k, `var(--${paletteSlot(i)})`]));
 const ESTADO_COLOR = { Pendiente: "var(--axis)", "En curso": "var(--blue)", "Con observaciones": "var(--amb)", Completada: "var(--g)" };
 function srow(label, value, max, color, pct, wide) {
   return `<div class="srow${wide ? " wide" : ""}"><span class="sl">${esc(label)}</span><span class="strack"><i style="width:${max ? (value / max) * 100 : 0}%;background:${color}"></i></span><span class="sv">${value}${pct != null ? ` <small>(${pct}%)</small>` : ""}</span></div>`;
@@ -227,16 +240,22 @@ $("stYear").addEventListener("change", renderRank);
 
 function renderAll() { fillSelects(); renderPanel(); renderA(); renderC(); if (!$("vR").hidden) renderR(); if (!$("vE").hidden) renderStats(); }
 
-$("fT").innerHTML += TIPOS.map((t) => `<option value="${t[0]}">${t[1]}</option>`).join("");
+function fillTipoFilter() {
+  const v = $("fT").value;
+  $("fT").innerHTML = `<option value="">Todos los tipos</option>` + TIPOS.map((t) => `<option value="${t[0]}">${esc(t[1])}</option>`).join("");
+  $("fT").value = TIPOS.some((t) => t[0] === v) ? v : "";
+}
+function fillTipoA() { $("aT").innerHTML = TIPOS.map((t) => `<option value="${t[0]}">${esc(t[1])}</option>`).join(""); }
+fillTipoFilter();
 $("fE").innerHTML += ESTADOS.map((e) => `<option>${e}</option>`).join("");
-$("aT").innerHTML = TIPOS.map((t) => `<option value="${t[0]}">${t[1]}</option>`).join("");
+fillTipoA();
 $("aE").innerHTML = ESTADOS.map((e) => `<option>${e}</option>`).join("");
 ["fQ", "fT", "fE", "fC", "fDesde", "fHasta"].forEach((i) => $(i).addEventListener("input", renderA));
 $("fClear").onclick = () => { $("fDesde").value = ""; $("fHasta").value = ""; renderA(); };
 function getDet() { return ($("aT").value === "gen" ? $("aXs") : $("aX")).value.trim(); }
 function setDetVal(v) { if ($("aT").value === "gen") { if (v && ![...$("aXs").options].some((o) => o.value === v)) $("aXs").innerHTML += `<option>${esc(v)}</option>`; $("aXs").value = v || DOC_GEN[0]; } else { $("aX").value = v || ""; } }
 const setDet = () => {
-  const t = TIPOS.find((t) => t[0] === $("aT").value);
+  const t = TIPOS.find((t) => t[0] === $("aT").value) || ["", "", "Detalle"];
   $("aXl").firstChild.textContent = t[2];
   const isGen = t[0] === "gen";
   $("aX").hidden = isGen; $("aXs").hidden = !isGen;
@@ -244,6 +263,72 @@ const setDet = () => {
   else $("aX").type = t[0] === "cap" || t[0] === "rev" ? "number" : "text";
 };
 $("aT").addEventListener("change", () => { setDet(); setDetVal(""); });
+
+// Gestión de tipos de actividad (solo admin): agregar, editar y quitar.
+let editT = null;
+function resetTipoForm() {
+  editT = null;
+  $("tpN").value = ""; $("tpD").value = ""; $("tpErr").textContent = "";
+  $("tpSubmit").textContent = "Agregar tipo";
+  $("tpCancelEdit").hidden = true;
+}
+function renderTipList() {
+  if (!$("tipList")) return;
+  const counts = {};
+  Object.values(A).forEach((a) => (counts[a.tipo] = (counts[a.tipo] || 0) + 1));
+  $("tipList").innerHTML = TIPOS.length
+    ? TIPOS.map(([k, n, d]) => {
+        const c = counts[k] || 0;
+        return `<div class="tiprow"><span class="tipdot" style="background:${TIPO_COLOR[k] || "var(--v1)"}"></span><span class="tipname">${esc(n)}<small>${esc(d)}</small></span><span class="tipcount">${c} actividad${c === 1 ? "" : "es"}</span><span class="tipacts"><button type="button" data-edt="${esc(k)}">Editar</button><button type="button" data-rmt="${esc(k)}">Borrar</button></span></div>`;
+      }).join("")
+    : `<p class="empty">Sin tipos todavía.</p>`;
+}
+function openTipos() {
+  if (!isAdmin) return;
+  resetTipoForm();
+  renderTipList();
+  $("dTipos").showModal();
+}
+$("aTGear").onclick = openTipos;
+$("tpCancelEdit").onclick = resetTipoForm;
+$("tipList").addEventListener("click", async (e) => {
+  const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
+  if (d.edt) {
+    const t = TIPOS.find((t) => t[0] === d.edt); if (!t) return;
+    editT = t[0];
+    $("tpN").value = t[1]; $("tpD").value = t[2] === "Detalle" ? "" : t[2];
+    $("tpSubmit").textContent = "Guardar cambios"; $("tpCancelEdit").hidden = false;
+    $("tpN").focus();
+  }
+  if (d.rmt) {
+    const n = Object.values(A).filter((a) => a.tipo === d.rmt).length;
+    const label = tipoN(d.rmt);
+    const msg = n
+      ? `¿Borrar el tipo "${label}"? ${n} actividad${n > 1 ? "es" : ""} ya registrada${n > 1 ? "s" : ""} seguirán mostrando este tipo, pero ya no podrás elegirlo para actividades nuevas. No se puede deshacer.`
+      : `¿Borrar el tipo "${label}"? No se puede deshacer.`;
+    if (!confirm(msg)) return;
+    if (editT === d.rmt) resetTipoForm();
+    try { await fbDelete(COL_T, d.rmt); flash("Tipo borrado"); } catch (err) { flash("No se pudo borrar: " + err.message); }
+  }
+});
+$("fmTipo").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const nombre = $("tpN").value.trim(), detalle = $("tpD").value.trim();
+  if (!nombre) { $("tpErr").textContent = "Falta el nombre."; return; }
+  try {
+    if (editT) {
+      const prev = T[editT] || {};
+      await fbSave(COL_T, editT, { nombre, detalle, color: prev.color || "v1", orden: prev.orden ?? 0 });
+      flash("Tipo actualizado");
+    } else {
+      const key = newId(COL_T);
+      const orden = Object.keys(T).length;
+      await fbSave(COL_T, key, { nombre, detalle, color: paletteSlot(orden), orden });
+      flash("Tipo agregado");
+    }
+    resetTipoForm();
+  } catch (err) { $("tpErr").textContent = "No se pudo guardar: " + err.message; }
+});
 
 let editA = null, editC = null, profileId = null;
 function openA(a, presetC) {
@@ -253,7 +338,9 @@ function openA(a, presetC) {
   $("aErr").textContent = "";
   $("dAt").textContent = a ? "Editar actividad" : "Nueva actividad";
   $("aC").innerHTML = Object.values(C).sort((x, y) => x.nombre.localeCompare(y.nombre)).map((c) => `<option value="${c._id}">${esc(c.nombre)}</option>`).join("");
-  $("aT").value = a?.tipo || "rev"; setDet(); setDetVal(a?.detalle || "");
+  fillTipoA();
+  $("aT").value = (a?.tipo && TIPOS.some((t) => t[0] === a.tipo)) ? a.tipo : (TIPOS[0]?.[0] || "rev");
+  setDet(); setDetVal(a?.detalle || "");
   $("aC").value = a?.contratista_id || presetC || $("fC").value || $("aC").options[0]?.value || "";
   $("aD").value = a?.descripcion || "";
   $("aF").value = a?.fecha || today();
@@ -398,7 +485,7 @@ function renderR() {
     return `<div><b>${x.length}</b><span>${esc(n)}</span>${u && tot ? `<small>${tot} ${tot === 1 ? u[0] : u[1]}</small>` : ""}</div>`;
   }).join("");
   const item = (a) => `<li><b>${esc(cn(a))}</b> · ${esc(a.descripcion)}<small>${esc(fmt(a.fecha_fin || a.fecha))}${a.detalle ? " · " + esc(tipoDet(a.tipo)) + ": " + esc(a.detalle) : ""}${a.estado !== "Completada" ? " · " + esc(a.estado) + (isLate(a) ? " (vencida)" : "") : ""}${a.notas ? " · " + esc(a.notas) : ""}</small></li>`;
-  const byT = (list) => TIPOS.map(([k, n]) => { const x = list.filter((a) => a.tipo === k); return x.length ? `<h4>${n} (${x.length})</h4><ul>${x.map(item).join("")}</ul>` : ""; }).join("");
+  const byT = (list) => TIPOS.map(([k, n]) => { const x = list.filter((a) => a.tipo === k); return x.length ? `<h4>${esc(n)} (${x.length})</h4><ul>${x.map(item).join("")}</ul>` : ""; }).join("");
   const sort = (l) => [...l].sort((a, b) => (a.fecha_fin || a.fecha || "").localeCompare(b.fecha_fin || b.fecha || ""));
   $("rB").innerHTML = `<div class="rsec"><h3>Realizado en la semana</h3>${done.length ? byT(sort(done)) : '<p class="sub">No hay actividades completadas esta semana.</p>'}
   <h3>En curso, con observaciones o pendientes</h3>${prog.length ? byT(sort(prog)) : '<p class="sub">Nada pendiente.</p>'}
@@ -434,6 +521,7 @@ onAuthStateChanged(auth, async (user) => {
 
   if (unsubC) unsubC();
   if (unsubA) unsubA();
+  if (unsubT) unsubT();
   let gotC = false, gotA = false;
   const ready = () => { if (gotC && gotA) $("sync").textContent = "☁️ Guardado en la nube"; };
   unsubC = onSnapshot(
@@ -444,6 +532,24 @@ onAuthStateChanged(auth, async (user) => {
   unsubA = onSnapshot(
     collection(db, COL_A),
     (snap) => { A = {}; snap.docs.forEach((d) => (A[d.id] = d.data())); gotA = true; renderAll(); ready(); },
+    () => flash("No se pudo conectar con la base de datos.")
+  );
+  unsubT = onSnapshot(
+    collection(db, COL_T),
+    async (snap) => {
+      if (!snap.docs.length) {
+        if (!isAdmin) return;
+        for (let i = 0; i < TIPOS_SEED.length; i++) {
+          const [k, nombre, detalle] = TIPOS_SEED[i];
+          await fbSave(COL_T, k, { nombre, detalle, color: paletteSlot(i), orden: i }).catch(() => {});
+        }
+        return;
+      }
+      T = {}; snap.docs.forEach((d) => (T[d.id] = d.data()));
+      rebuildTipos();
+      fillTipoFilter(); fillTipoA(); renderTipList();
+      renderAll();
+    },
     () => flash("No se pudo conectar con la base de datos.")
   );
 });

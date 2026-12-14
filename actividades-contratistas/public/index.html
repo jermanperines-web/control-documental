@@ -253,7 +253,10 @@
 
 <dialog id="dA"><form id="fmA">
   <h2 id="dAt">Nueva actividad</h2>
-  <div class="two"><label>Tipo<select id="aT" required></select></label><label>Contratista<select id="aC" required></select></label></div>
+  <div class="two">
+    <label>Tipo<span class="tiporow"><select id="aT" required></select><button type="button" id="aTGear" class="admin-only gearbtn" title="Agregar, editar o quitar tipos" aria-label="Gestionar tipos">⚙️</button></span></label>
+    <label>Contratista<select id="aC" required></select></label>
+  </div>
   <label>Descripción<input id="aD" required maxlength="160" placeholder="Ej.: Revisión carpeta de arranque"></label>
   <div class="two"><label>Fecha<input id="aF" type="date" required></label><label>Estado<select id="aE"></select></label></div>
   <label id="aXl">Detalle<input id="aX" maxlength="120"><select id="aXs" hidden></select></label>
@@ -261,6 +264,24 @@
   <p class="err" id="aErr" role="alert"></p>
   <div class="row"><button type="button" data-close>Cancelar</button><button class="pri" type="submit">Guardar</button></div>
 </form></dialog>
+
+<dialog id="dTipos">
+  <div style="padding:22px">
+    <h2 style="margin:0 0 4px">Tipos de actividad</h2>
+    <p class="sub" style="margin:0 0 14px">Agrega, edita o quita los tipos que aparecen en "Nueva actividad".</p>
+    <div id="tipList" class="tiplist"></div>
+    <form id="fmTipo" class="two" style="margin-top:14px;padding:0">
+      <label>Nombre<input id="tpN" required maxlength="60" placeholder="Ej.: Auditoría en terreno"></label>
+      <label>Detalle (etiqueta del campo)<input id="tpD" maxlength="60" placeholder="Ej.: N.º de visitas"></label>
+      <p class="err" id="tpErr" role="alert" style="grid-column:1/-1;margin:0"></p>
+      <div class="row" style="grid-column:1/-1">
+        <button type="button" id="tpCancelEdit" hidden>Cancelar edición</button>
+        <button class="pri" type="submit" id="tpSubmit">Agregar tipo</button>
+      </div>
+    </form>
+    <div class="row" style="margin-top:10px"><button type="button" data-close>Cerrar</button></div>
+  </div>
+</dialog>
 
 <dialog id="dP" style="width:min(720px,94vw)"><div style="padding:22px">
   <div class="row" style="justify-content:space-between;align-items:flex-start;margin:0">
