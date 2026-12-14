@@ -12,6 +12,7 @@ service cloud.firestore {
     match /gv_doc_trab/{id}       { allow read: if signedIn(); allow write: if isAdmin(); }
     match /gv_doc_emp/{id}        { allow read: if signedIn(); allow write: if isAdmin(); }
     match /gv_doc_historial/{id}  { allow read: if signedIn(); allow write: if isAdmin(); }
+    match /gv_tipos/{id}          { allow read: if signedIn(); allow write: if isAdmin(); }
 
     // Matriz de Eisenhower: directorio de personas (cada cuenta escribe solo su ficha).
     match /gv_matriz_usuarios/{uid} {
