@@ -31,27 +31,49 @@
 </div></section>
 
 <main class="band"><div class="wrap app-layout">
-  <aside class="sidenav" role="tablist" aria-label="Secciones">
-    <div class="sidenav-group">
-      <p class="sidenav-h">Gestión</p>
-      <button role="tab" id="tA" aria-selected="true">Actividades</button>
-      <button role="tab" id="tC" aria-selected="false">Contratistas</button>
-      <button role="tab" id="tE" aria-selected="false">Estadísticas</button>
+  <aside class="sidenav" aria-label="Secciones">
+    <div class="sidenav-top">
+      <div class="sidenav-search"><span aria-hidden="true">🔍</span><input id="svQ" type="search" placeholder="Buscar" aria-label="Buscar sección"></div>
+      <button type="button" class="sidenav-toggle" id="svToggle" aria-expanded="true" aria-label="Contraer panel" title="Contraer panel">‹</button>
     </div>
-    <div class="sidenav-group">
-      <p class="sidenav-h">Reportes</p>
-      <button role="tab" id="tR" aria-selected="false">Reporte semanal</button>
-    </div>
-    <div class="sidenav-group">
-      <p class="sidenav-h">Documentación</p>
-      <button role="tab" id="tDT" aria-selected="false">Doc. Trabajadores</button>
-      <button role="tab" id="tDE" aria-selected="false">Doc. Empresa</button>
-      <button role="tab" id="tI" aria-selected="false">Indicadores</button>
-    </div>
-    <div class="sidenav-group">
-      <p class="sidenav-h">Priorización</p>
-      <button role="tab" id="tM" aria-selected="false">Matriz de prioridades</button>
-    </div>
+    <nav role="tablist">
+      <div class="sidenav-group" data-sv-group>
+        <button type="button" class="sidenav-gh" aria-expanded="true" title="Gestión">
+          <span class="sidenav-gi" aria-hidden="true">🗂️</span><span class="sidenav-gl">Gestión</span><span class="sidenav-chev" aria-hidden="true">›</span>
+        </button>
+        <div class="sidenav-items">
+          <button role="tab" id="tA" aria-selected="true">Actividades</button>
+          <button role="tab" id="tC" aria-selected="false">Contratistas</button>
+          <button role="tab" id="tE" aria-selected="false">Estadísticas</button>
+        </div>
+      </div>
+      <div class="sidenav-group" data-sv-group>
+        <button type="button" class="sidenav-gh" aria-expanded="true" title="Reportes">
+          <span class="sidenav-gi" aria-hidden="true">🗓️</span><span class="sidenav-gl">Reportes</span><span class="sidenav-chev" aria-hidden="true">›</span>
+        </button>
+        <div class="sidenav-items">
+          <button role="tab" id="tR" aria-selected="false">Reporte semanal</button>
+        </div>
+      </div>
+      <div class="sidenav-group" data-sv-group>
+        <button type="button" class="sidenav-gh" aria-expanded="true" title="Documentación">
+          <span class="sidenav-gi" aria-hidden="true">📄</span><span class="sidenav-gl">Documentación</span><span class="sidenav-chev" aria-hidden="true">›</span>
+        </button>
+        <div class="sidenav-items">
+          <button role="tab" id="tDT" aria-selected="false">Doc. Trabajadores</button>
+          <button role="tab" id="tDE" aria-selected="false">Doc. Empresa</button>
+          <button role="tab" id="tI" aria-selected="false">Indicadores</button>
+        </div>
+      </div>
+      <div class="sidenav-group" data-sv-group>
+        <button type="button" class="sidenav-gh" aria-expanded="true" title="Priorización">
+          <span class="sidenav-gi" aria-hidden="true">🎯</span><span class="sidenav-gl">Priorización</span><span class="sidenav-chev" aria-hidden="true">›</span>
+        </button>
+        <div class="sidenav-items">
+          <button role="tab" id="tM" aria-selected="false">Matriz de prioridades</button>
+        </div>
+      </div>
+    </nav>
   </aside>
   <div class="sidenav-content">
 
@@ -300,6 +322,7 @@
 </form></dialog>
 
 <div id="toast" role="status"><span id="toastT"></span></div>
+<script type="module" src="/js/sidenav.js"></script>
 <script type="module" src="/js/app.js"></script>
 <script type="module" src="/js/docs.js"></script>
 <script type="module" src="/js/reporte.js"></script>

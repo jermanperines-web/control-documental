@@ -22,20 +22,42 @@ header.top .wrap{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;justi
 .next li{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:12px;padding:9px 0;border-top:1px solid color-mix(in srgb,var(--bandink) 25%,transparent)}
 .next .d{font:500 18px/1.2 "Space Grotesk",sans-serif;white-space:nowrap}.next small{display:block;opacity:.82;font-size:13px}
 .next .empty{opacity:.85;font-size:15px}
-/* Panel lateral de secciones (estilo Tazki): grupos con título y botones apilados. */
+/* Panel lateral de secciones (estilo Tazki): buscador, grupos desplegables con
+   icono + flecha, y un botón para contraer todo el panel a un riel de iconos. */
 .app-layout{display:flex;align-items:flex-start;gap:clamp(16px,3vw,32px)}
-.sidenav{flex:0 0 208px;display:flex;flex-direction:column;gap:20px;position:sticky;top:16px}
-.sidenav-group{display:flex;flex-direction:column;gap:2px}
-.sidenav-h{margin:0 0 2px 12px;font:600 11px/1.3 Inter,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--mute)}
-.sidenav button[role=tab]{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;padding:9px 12px;border-radius:9px;font:500 14.5px/1.3 Inter,sans-serif;color:var(--ink)}
+.sidenav{flex:0 0 208px;display:flex;flex-direction:column;gap:14px;position:sticky;top:16px;transition:flex-basis .15s ease}
+.sidenav-top{display:flex;align-items:center;gap:6px}
+.sidenav-search{flex:1 1 auto;display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:9px;padding:0 10px;background:var(--card);min-height:38px}
+.sidenav-search input{all:unset;flex:1;font:400 14px/1.3 Inter,sans-serif;color:var(--ink)}
+.sidenav-toggle{all:unset;box-sizing:border-box;cursor:pointer;flex:0 0 auto;width:30px;height:30px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:9px;color:var(--mute)}
+.sidenav-toggle:hover{background:var(--mist)}
+.sidenav-group{display:flex;flex-direction:column}
+.sidenav-gh{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:8px;width:100%;padding:7px 8px;border-radius:9px;font:600 12.5px/1.3 Inter,sans-serif;letter-spacing:.02em;color:var(--mute)}
+.sidenav-gh:hover{background:var(--mist)}
+.sidenav-gi{font-size:15px;line-height:1}
+.sidenav-gl{flex:1;text-align:start}
+.sidenav-chev{transition:transform .15s ease;font-size:13px}
+.sidenav-gh[aria-expanded=true] .sidenav-chev{transform:rotate(90deg)}
+.sidenav-items{display:flex;flex-direction:column;gap:2px;margin:2px 0 6px;padding-inline-start:22px;overflow:hidden}
+.sidenav-group.is-collapsed .sidenav-items{display:none}
+.sidenav button[role=tab]{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;padding:8px 10px;border-radius:9px;font:500 14px/1.3 Inter,sans-serif;color:var(--ink)}
 .sidenav button[role=tab]:hover{background:var(--mist)}
 .sidenav button[role=tab][aria-selected=true]{background:color-mix(in srgb,var(--blue) 14%,var(--card));color:var(--blue);font-weight:600}
 .sidenav-content{flex:1 1 0;min-width:0}
+.sidenav [hidden]{display:none !important}
+/* Riel de iconos: oculta buscador, texto y subítems; solo quedan los iconos de grupo. */
+.sidenav.is-rail{flex-basis:52px}
+.sidenav.is-rail .sidenav-search,.sidenav.is-rail .sidenav-items,.sidenav.is-rail .sidenav-gl,.sidenav.is-rail .sidenav-chev{display:none}
+.sidenav.is-rail .sidenav-top{justify-content:center}
+.sidenav.is-rail .sidenav-gh{justify-content:center;padding:9px}
 @media(max-width:860px){
   .app-layout{flex-direction:column}
-  .sidenav{position:static;flex-direction:row;flex-wrap:wrap;width:100%;gap:4px 10px}
-  .sidenav-group{flex-direction:row;flex-wrap:wrap;gap:4px}
-  .sidenav-h{display:none}
+  .sidenav{position:static;width:100%;flex-basis:auto !important}
+  .sidenav-top{display:none}
+  .sidenav nav{display:flex;flex-wrap:wrap;gap:4px 10px}
+  .sidenav-group{flex-direction:row;flex-wrap:wrap;align-items:center;width:auto}
+  .sidenav-gh,.sidenav-chev{display:none}
+  .sidenav-items{display:flex !important;flex-direction:row;flex-wrap:wrap;padding-inline-start:0;margin:0}
   .sidenav button[role=tab]{width:auto;padding:7px 10px}
 }
 .filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
