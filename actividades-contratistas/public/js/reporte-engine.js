@@ -99,6 +99,17 @@ function missingDocs(docsMap) {
 function pct1(n) { return n == null ? "s/d" : `${n.toFixed(1).replace(".", ",")}%`; }
 
 // ---------- agregados compartidos (histórico, Indicadores, gráficos en las tablas) ----------
+// [clave en el agregado, estado del documento en Doc. Trabajadores / Doc. Empresa, etiqueta]
+export const HALLAZGOS = [
+  ["venc", "Documento vencido", "Documentos vencidos"],
+  ["rech", "Documento rechazado", "Documentos rechazados"],
+  ["falt", "Falta el documento", "Documentos faltantes"],
+];
+export function contarHallazgos(docsMap, keys) {
+  const out = Object.fromEntries(HALLAZGOS.map(([k]) => [k, 0]));
+  keys.forEach((k) => { const v = docsMap?.[k]; const h = HALLAZGOS.find((x) => x[1] === v); if (h) out[h[0]]++; });
+  return out;
+}
 export const TRAB_KEYS = DOCS_TRAB.map((d) => d[0]).filter((k) => !EXCLUIR_PCT_TRAB.includes(k));
 export const EMP_KEYS = DOCS_EMP.map((d) => d[0]);
 export const BANDA_KEY = { "Acreditado": "acreditado", "Aceptable": "aceptable", "Parcial": "parcial", "Crítico": "critico", "Sin documentos": "sin_doc", "Sin datos": "sin_datos" };
@@ -135,8 +146,12 @@ export function computeAgregados({ contratistas, docTrab, docEmp }) {
     gEmpVig += re.vig; gEmpApl += re.apl; gTrabVig += trabVig; gTrabApl += trabApl;
     g100 += trab100; gParcial += trabParcial; g0 += trab0;
     bandasEmp[BANDA_KEY[semaforo(re.pct)[0]]]++;
+    // Hallazgos documentales (para la Matriz de auditoría en Estadísticas): cuántos
+    // documentos de la empresa y de sus trabajadores están vencidos, rechazados o faltan.
+    const hall = contarHallazgos(docEmp?.[c._id]?.docs, EMP_KEYS);
+    ws.forEach((w) => { const h = contarHallazgos(w.docs, TRAB_KEYS); HALLAZGOS.forEach(([k]) => (hall[k] += h[k])); });
     empresas[c._id] = {
-      nombre: c.nombre,
+      nombre: c.nombre, hall,
       empVig: re.vig, empApl: re.apl, empPct: re.pct,
       trabVig, trabApl, trabPct, trabN: ws.length, trab100, trabParcial, trab0,
     };

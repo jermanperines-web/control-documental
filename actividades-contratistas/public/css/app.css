@@ -274,3 +274,19 @@ dialog form{padding:22px;display:grid;gap:12px}
 [data-tip]:focus-visible{outline:2px solid var(--g);outline-offset:2px}
 .vtip{position:fixed;z-index:20;display:none;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 10px;border-radius:8px;max-width:280px;box-shadow:0 4px 14px rgba(0,0,0,.18)}
 @media(max-width:600px){.plazo{grid-template-columns:minmax(0,1fr)}.plazo-g{max-width:260px;margin:auto}.brow{grid-template-columns:minmax(0,1fr) 3em}.brow .sl{grid-column:1/-1}.bhead{display:none}.lrow{grid-template-columns:minmax(0,8em) minmax(0,1fr) 2.2em}}
+/* Matriz de auditoría documental (hallazgos por empresa y mes) */
+.hz-wrap{overflow-x:auto;background:var(--card);border-radius:12px;border:1px solid var(--line)}
+.hz-tbl{width:100%;border-collapse:separate;border-spacing:2px;font-size:13px;text-align:center;font-variant-numeric:tabular-nums}
+.hz-tbl th{color:var(--mute);font-weight:600;padding:8px 4px;border-bottom:1px solid var(--line);white-space:nowrap}
+.hz-tbl td{padding:6px 4px;min-width:34px}
+.hz-tbl .hz-name{text-align:left;position:sticky;left:0;background:var(--card);z-index:1;min-width:200px;padding-left:10px}
+.hz-emp .hz-name{font-weight:700;padding-top:12px;border-top:1px solid var(--line)}
+.hz-emp small{font-weight:400;color:var(--mute);margin-left:6px}
+.hz-sub{padding-left:22px!important;color:var(--ink)}
+.hz{font-weight:600;border-radius:4px}
+.hz.zero,.hz.na{color:var(--mute);font-weight:400}
+.hz-trend{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.hz-trend small{color:var(--mute);font-size:12px;min-width:38px;text-align:left}
+.hz-trend.mute{color:var(--mute)}
+.hz-foot{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;margin-top:10px;flex-wrap:wrap}
+.hz-foot .empty{margin:0;flex:1;min-width:260px}

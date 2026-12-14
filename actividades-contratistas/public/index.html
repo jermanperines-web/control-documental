@@ -110,6 +110,13 @@
         <h3>Documentos generados (ranking)</h3>
         <div id="stDocs"></div>
       </div>
+      <div class="card" style="grid-column:1/-1">
+        <h3>Matriz de auditoría documental: recurrencia de hallazgos por empresa
+          <select id="stHallYear" aria-label="Año" style="min-height:32px;margin-inline-start:8px"></select>
+          <select id="stHallTipo" aria-label="Hallazgo" style="min-height:32px;margin-inline-start:6px"><option value="">Todos los hallazgos</option><option value="venc">Vencidos</option><option value="rech">Rechazados</option><option value="falt">Faltantes</option></select>
+        </h3>
+        <div id="stHall"></div>
+      </div>
     </div>
   </section>
 
@@ -367,5 +374,6 @@
 <script type="module" src="/js/indicadores.js"></script>
 <script type="module" src="/js/cumplimiento.js"></script>
 <script type="module" src="/js/matriz.js"></script>
+<script type="module" src="/js/hallazgos.js"></script>
 </body>
 </html>
