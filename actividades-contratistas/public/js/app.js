@@ -241,12 +241,8 @@ ${porTipo.length ? bullets(porTipo.map(([n, ok, t]) => { const p = Math.round((o
   gens.forEach((a) => { porDoc[a.detalle] = (porDoc[a.detalle] || 0) + 1; });
   const docRank = Object.entries(porDoc).sort((a, b) => b[1] - a[1]);
   const maxDoc = Math.max(1, ...docRank.map((x) => x[1]));
-  // Hasta 5 documentos distintos: treemap (se ve de un vistazo cuál pesa más).
-  // Más de 5: barras horizontales, que leen mejor nombres largos y diferencias pequeñas.
   $("stDocs").innerHTML = docRank.length
-    ? docRank.length <= 5
-      ? treemap(docRank.map(([n, v]) => ({ label: n, value: v })))
-      : docRank.map(([n, v], i) => srow(`${i + 1}. ${n}`, v, maxDoc, "var(--v2)", null, true)).join("")
+    ? docRank.map(([n, v], i) => srow(`${i + 1}. ${n}`, v, maxDoc, "var(--v2)", null, true)).join("")
     : `<p class="empty">Aún no hay actividades de "Generación de documentos" con un documento elegido.</p>`;
 }
 $("stYear").addEventListener("change", renderRank);
