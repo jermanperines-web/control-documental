@@ -17,10 +17,6 @@
     <div class="who"><span>🔒 Conectado como <b id="whoName">…</b><span id="roleTag" class="tag"></span></span><button id="logout">Cerrar sesión</button></div>
   </div>
 </div></header>
-<div class="band" style="padding-top:0"><div class="wrap admin-only" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
-  <button id="bNewC">Nuevo contratista</button><button class="pri" id="bNewA">Nueva actividad</button>
-</div></div>
-
 <section class="band hero" aria-label="Panel resumen"><div class="wrap">
   <div>
     <div class="big"><div class="num" id="kLate">0</div><p id="kLateTxt">actividades vencidas</p></div>
@@ -42,6 +38,10 @@
           <span class="sidenav-gi" aria-hidden="true">🗂️</span><span class="sidenav-gl">Gestión</span><span class="sidenav-chev" aria-hidden="true">›</span>
         </button>
         <div class="sidenav-items">
+          <div class="sidenav-actions admin-only">
+            <button type="button" id="bNewA">+ Nueva actividad</button>
+            <button type="button" id="bNewC">+ Nuevo contratista</button>
+          </div>
           <button role="tab" id="tA" aria-selected="true">Actividades</button>
           <button role="tab" id="tC" aria-selected="false">Contratistas</button>
           <button role="tab" id="tE" aria-selected="false">Estadísticas</button>
