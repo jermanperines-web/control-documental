@@ -10,7 +10,8 @@ carpeta. Para publicarlas hay dos caminos:
 
 Qué permiten:
 - Actividades, contratistas y seguimiento documental (gv_contratistas,
-  gv_actividades, gv_doc_trab, gv_doc_emp, gv_doc_historial): cualquier cuenta
+  gv_actividades, gv_doc_trab, gv_doc_emp, gv_doc_historial, gv_tipos, gv_docgen,
+  gv_hallazgos, gv_hallazgo_tipos): cualquier cuenta
   creada en Authentication → Users puede leer; solo jermanperines@gmail.com
   (administrador) puede crear, editar o borrar.
 - Matriz de Eisenhower (gv_matriz, gv_matriz_usuarios):

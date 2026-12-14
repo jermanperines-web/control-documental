@@ -1,46 +1,154 @@
-// Matriz de auditoría documental (pestaña Estadísticas): recurrencia de hallazgos por
-// empresa y mes, con mapa de calor y mini gráfico de tendencia.
-// Fuente: la "foto" diaria de Doc. Trabajadores / Doc. Empresa que guarda historial.js en
-// gv_doc_historial (campo empresas[id].hall = { venc, rech, falt }). El valor de cada mes
-// es la última foto de ese mes (estado al cierre); el mes en curso usa los datos de hoy.
-// Las fotos anteriores a este cambio no traen "hall", así que esos meses salen como "—".
-import * as H from "./historial.js";
-import { HALLAZGOS } from "./reporte-engine.js";
+// Hallazgos documentales: registro manual (pestaña "Hallazgos", formulario "Nuevo hallazgo")
+// y "Matriz de auditoría documental" en Estadísticas (recurrencia por empresa y mes, con
+// mapa de calor y mini gráfico de tendencia).
+// - gv_hallazgos: un documento por hallazgo registrado
+//     { contratista_id, tipo (id en gv_hallazgo_tipos), tipo_nombre (copia del nombre),
+//       fecha "YYYY-MM-DD", cantidad (número), obs }
+// - gv_hallazgo_tipos: la lista de hallazgos que el admin define (botón ⚙️ del formulario).
+//   Se siembra una sola vez (doc "_meta") para que borrar todo no la vuelva a llenar.
+// La matriz además suma, por empresa, los hallazgos AUTOMÁTICOS que salen de Doc. Trabajadores
+// / Doc. Empresa (documentos vencidos, rechazados y faltantes): historial.js guarda una "foto"
+// diaria en gv_doc_historial con empresas[id].hall; cada mes usa la última foto de ese mes
+// (estado al cierre) y el mes en curso usa los datos de hoy. Fotos sin "hall" = "—".
+// Módulo independiente de app.js (sus propias suscripciones), igual que docs.js y matriz.js.
+import { auth, db, onAuthStateChanged, collection, onSnapshot, fbSave, fbDelete, newId } from "/js/firebase-init.js";
+import * as HIST from "./historial.js";
+import { HALLAZGOS as AUTO } from "./reporte-engine.js";
+
+const COL_C = "gv_contratistas", COL_H = "gv_hallazgos", COL_HT = "gv_hallazgo_tipos";
+const ADMIN_EMAIL = "jermanperines@gmail.com";
+const TIPOS_SEED = ["Firmas faltantes en registros", "Documentos desactualizados", "Contratos sin respaldo anexo"];
+const MES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+const TOP = 10;
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const MES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
-const TOP = 10;
-let verTodas = false;
+const pad = (n) => String(n).padStart(2, "0");
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const fmt = (s) => (s ? s.split("-").reverse().join("-") : "");
 
-// Fotos con hallazgos, ordenadas por fecha; la de hoy se reemplaza por los datos en vivo.
-function fotos() {
-  const list = H.historial.filter((h) => h.empresas && Object.values(h.empresas).some((e) => e.hall));
-  const hoy = H.agregados;
-  const out = list.filter((h) => h.fecha !== hoy?.fecha);
-  if (hoy) out.push(hoy);
-  return out.sort((a, b) => a.fecha.localeCompare(b.fecha));
+let isAdmin = false, C = {}, H = {}, HT = {};
+let editH = null, editT = null, verTodas = false;
+
+const tipos = () => Object.values(HT).filter((t) => !t.meta).sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0) || a.nombre.localeCompare(b.nombre));
+const tipoNombre = (h) => HT[h.tipo]?.nombre || h.tipo_nombre || "Hallazgo";
+const empNombre = (id) => C[id]?.nombre || "Sin contratista";
+
+let toastTimer;
+function flash(msg) {
+  const t = $("toast"), tt = $("toastT");
+  if (!t || !tt) return;
+  tt.textContent = msg; t.style.display = "flex";
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.style.display = "none"), 5000);
 }
 
-// { "YYYY-MM": foto } con la última foto de cada mes.
-function cierresPorMes(fs) {
-  const m = {};
-  fs.forEach((f) => (m[f.fecha.slice(0, 7)] = f));
-  return m;
+// ---------------- Pestaña Hallazgos (listado) ----------------
+function fillFilters() {
+  const cs = Object.values(C).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  const keep = (sel, html) => { const v = sel.value; sel.innerHTML = html; sel.value = [...sel.options].some((o) => o.value === v) ? v : ""; };
+  keep($("hzFC"), `<option value="">Todos los contratistas</option>` + cs.map((c) => `<option value="${c._id}">${esc(c.nombre)}</option>`).join(""));
+  keep($("hzFT"), `<option value="">Todos los hallazgos</option>` + tipos().map((t) => `<option value="${t._id}">${esc(t.nombre)}</option>`).join(""));
 }
 
-function heat(v, max, tip) {
-  if (v == null) return `<td class="hz na" data-tip="${esc(tip)}: sin datos">—</td>`;
+function renderList() {
+  const fc = $("hzFC").value, ft = $("hzFT").value, d1 = $("hzFD").value, d2 = $("hzFH").value;
+  const all = Object.values(H);
+  const rows = all
+    .filter((h) => (!fc || h.contratista_id === fc) && (!ft || h.tipo === ft) && (!d1 || h.fecha >= d1) && (!d2 || h.fecha <= d2))
+    .sort((a, b) => (b.fecha || "").localeCompare(a.fecha || ""));
+  if (!all.length) {
+    $("hzTbl").innerHTML = isAdmin
+      ? `<div class="emptyt">Aún no hay hallazgos registrados. <button class="pri" type="button" data-hznew>Registrar el primero</button></div>`
+      : `<div class="emptyt">Aún no hay hallazgos registrados.</div>`;
+    return;
+  }
+  if (!rows.length) { $("hzTbl").innerHTML = `<div class="emptyt">Ningún hallazgo coincide con los filtros.</div>`; return; }
+  const total = rows.reduce((s, h) => s + (Number(h.cantidad) || 0), 0);
+  $("hzTbl").innerHTML = `<p class="sub" style="margin:0 0 8px">${rows.length} registro${rows.length > 1 ? "s" : ""} · ${total} hallazgo${total !== 1 ? "s" : ""} en total</p>
+<table class="stack"><thead><tr><th>Fecha</th><th>Contratista</th><th>Hallazgo</th><th>Cantidad</th><th>Observación</th><th class="admin-only"></th></tr></thead><tbody>${rows
+    .map((h) => `<tr><td class="date">${esc(fmt(h.fecha))}</td><td>${esc(empNombre(h.contratista_id))}</td><td><span class="tipo">${esc(tipoNombre(h))}</span></td><td class="n">${Number(h.cantidad) || 0}</td><td class="desc">${esc(h.obs || "")}</td>
+<td class="acts admin-only"><button type="button" data-hzed="${h._id}">Editar</button> <button type="button" data-hzrm="${h._id}">Borrar</button></td></tr>`)
+    .join("")}</tbody></table>`;
+}
+
+// ---------------- Formulario Nuevo / Editar hallazgo ----------------
+function fillForm() {
+  const cs = Object.values(C).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  const vc = $("hC").value, vt = $("hT").value;
+  $("hC").innerHTML = `<option value="">Elige un contratista…</option>` + cs.map((c) => `<option value="${c._id}">${esc(c.nombre)}</option>`).join("");
+  const ts = tipos();
+  $("hT").innerHTML = `<option value="">Elige un hallazgo…</option>` + ts.map((t) => `<option value="${t._id}">${esc(t.nombre)}</option>`).join("")
+    + (editH && editH.tipo && !HT[editH.tipo] ? `<option value="${esc(editH.tipo)}">${esc(editH.tipo_nombre || editH.tipo)} (quitado de la lista)</option>` : "");
+  $("hC").value = vc; $("hT").value = vt;
+}
+function openH(h = null, contratistaId = "") {
+  if (!isAdmin) return;
+  editH = h;
+  $("dHt").textContent = h ? "Editar hallazgo" : "Nuevo hallazgo";
+  $("hErr").textContent = "";
+  fillForm();
+  $("hC").value = h?.contratista_id || contratistaId || "";
+  $("hT").value = h?.tipo || "";
+  $("hF").value = h?.fecha || today();
+  $("hQ").value = h ? Number(h.cantidad) || 1 : 1;
+  $("hO").value = h?.obs || "";
+  $("dH").showModal();
+}
+$("fmH").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!isAdmin) return;
+  const contratista_id = $("hC").value, tipo = $("hT").value, fecha = $("hF").value, cantidad = parseInt($("hQ").value, 10);
+  if (!contratista_id || !tipo || !fecha) { $("hErr").textContent = "Elige contratista, hallazgo y fecha."; return; }
+  if (!(cantidad >= 1)) { $("hErr").textContent = "La cantidad debe ser 1 o más."; return; }
+  const id = editH?._id || newId(COL_H);
+  try {
+    await fbSave(COL_H, id, { contratista_id, tipo, tipo_nombre: HT[tipo]?.nombre || editH?.tipo_nombre || "", fecha, cantidad, obs: $("hO").value.trim() });
+    $("dH").close();
+    flash(editH ? "Hallazgo actualizado" : "Hallazgo registrado");
+  } catch (err) { $("hErr").textContent = "No se pudo guardar: " + err.message; }
+});
+
+// ---------------- Lista de hallazgos (⚙️) ----------------
+function renderTipos() {
+  const ts = tipos();
+  $("htList").innerHTML = ts.length
+    ? ts.map((t) => {
+      const n = Object.values(H).filter((h) => h.tipo === t._id).length;
+      return `<div class="tiprow"><span class="tipdot" style="background:var(--red)"></span><span class="tipname">${esc(t.nombre)}<small>${n} registro${n !== 1 ? "s" : ""}</small></span>
+<button type="button" data-hzte="${t._id}">Editar</button> <button type="button" data-hztd="${t._id}">Quitar</button></div>`;
+    }).join("")
+    : `<p class="sub">La lista está vacía. Agrega el primer hallazgo abajo.</p>`;
+}
+function resetTipoForm() { editT = null; $("htN").value = ""; $("htErr").textContent = ""; $("htSubmit").textContent = "Agregar hallazgo"; $("htCancel").hidden = true; }
+function openTipos() { if (!isAdmin) return; resetTipoForm(); renderTipos(); $("dHT").showModal(); }
+$("hTGear").onclick = openTipos;
+$("htCancel").onclick = resetTipoForm;
+$("fmHT").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!isAdmin) return;
+  const nombre = $("htN").value.trim();
+  if (!nombre) return;
+  if (tipos().some((t) => t.nombre.toLowerCase() === nombre.toLowerCase() && t._id !== editT)) { $("htErr").textContent = "Ese hallazgo ya está en la lista."; return; }
+  try {
+    if (editT) await fbSave(COL_HT, editT, { nombre, orden: HT[editT]?.orden ?? 0 });
+    else await fbSave(COL_HT, newId(COL_HT), { nombre, orden: Math.max(-1, ...tipos().map((t) => t.orden ?? 0)) + 1 });
+    flash(editT ? "Hallazgo renombrado" : "Hallazgo agregado a la lista");
+    resetTipoForm();
+  } catch (err) { $("htErr").textContent = "No se pudo guardar: " + err.message; }
+});
+
+// ---------------- Matriz de auditoría (Estadísticas) ----------------
+function heat(v, max, tip, sinDato = false) {
+  if (v == null) return sinDato ? `<td class="hz na" data-tip="${esc(tip)}: sin datos guardados">—</td>` : `<td class="hz na"></td>`;
   if (!v) return `<td class="hz zero" data-tip="${esc(tip)}: 0">0</td>`;
   const p = Math.round(12 + (v / max) * 58); // 12% → 70% de rojo sobre la tarjeta
   const ink = p > 48 ? "var(--bg)" : "var(--ink)";
   return `<td class="hz" data-tip="${esc(tip)}: ${v}" style="background:color-mix(in srgb,var(--red) ${p}%,var(--card));color:${ink}">${v}</td>`;
 }
-
 function spark(vals, label) {
   const pts = vals.map((v, i) => [i, v]).filter(([, v]) => v != null);
-  if (pts.length < 2) return `<span class="hz-trend mute" data-tip="${esc(`${label}: se necesita al menos 2 meses con datos`)}">—</span>`;
+  if (pts.length < 2) return `<span class="hz-trend mute">—</span>`;
   const W = 90, Ht = 26, p = 3;
   const first = pts[0][1], last = pts[pts.length - 1][1];
   const min = Math.min(...pts.map((x) => x[1])), max = Math.max(...pts.map((x) => x[1]));
@@ -49,65 +157,149 @@ function spark(vals, label) {
   const d = last - first;
   const color = d > 0 ? "var(--red)" : d < 0 ? "var(--gd)" : "var(--axis)";
   const txt = d > 0 ? `▲ +${d}` : d < 0 ? `▼ ${d}` : "= 0";
-  const tip = `${label}: ${d > 0 ? "empeora" : d < 0 ? "mejora" : "sin cambio"} (${first} → ${last})`;
+  const tip = `${label}: ${d > 0 ? "empeora" : d < 0 ? "mejora" : "sin cambio"} (${MES[pts[0][0]]} ${first} → ${MES[pts[pts.length - 1][0]]} ${last})`;
   const [ex, ey] = xy[xy.length - 1];
   return `<span class="hz-trend" tabindex="0" data-tip="${esc(tip)}">
 <svg viewBox="0 0 ${W} ${Ht}" width="${W}" height="${Ht}" aria-hidden="true"><polyline fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${xy.map((q) => q.map((n) => n.toFixed(1)).join(",")).join(" ")}"/><circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="2.5" fill="${color}"/></svg>
 <small>${txt}</small></span>`;
 }
 
-function render() {
-  const box = $("stHall"), selY = $("stHallYear"), selT = $("stHallTipo");
-  if (!box) return;
-  const fs = fotos();
-  if (!fs.length) {
-    box.innerHTML = `<p class="empty">Aún no hay datos. Importa los Excel en Doc. Trabajadores y Doc. Empresa para empezar a registrar hallazgos.</p>`;
-    selY.innerHTML = "";
-    return;
-  }
-  const cierres = cierresPorMes(fs);
-  const years = [...new Set(fs.map((f) => f.fecha.slice(0, 4)))].sort((a, b) => b.localeCompare(a));
-  const y = years.includes(selY.value) ? selY.value : years[0];
-  selY.innerHTML = years.map((v) => `<option${v === y ? " selected" : ""}>${v}</option>`).join("");
-  const tipos = selT.value ? HALLAZGOS.filter(([k]) => k === selT.value) : HALLAZGOS;
-
-  const meses = MES.map((_, i) => cierres[`${y}-${String(i + 1).padStart(2, "0")}`] || null);
-  const ultima = [...meses].reverse().find(Boolean);
-  const ids = new Set();
-  meses.forEach((f) => f && Object.keys(f.empresas).forEach((id) => ids.add(id)));
-
-  const empresas = [...ids].map((id) => {
-    const nombre = ultima?.empresas[id]?.nombre || meses.find((f) => f?.empresas[id])?.empresas[id].nombre || "Sin nombre";
-    const filas = tipos.map(([k, , label]) => ({
-      label,
-      vals: meses.map((f) => f?.empresas[id]?.hall?.[k] ?? null),
-    })).filter((r) => r.vals.some((v) => v));
-    const actual = filas.reduce((s, r) => s + ([...r.vals].reverse().find((v) => v != null) || 0), 0);
-    return { nombre, filas, actual };
-  });
-  const con = empresas.filter((e) => e.filas.length).sort((a, b) => b.actual - a.actual || a.nombre.localeCompare(b.nombre));
-  const sin = empresas.length - con.length;
-  if (!con.length) {
-    box.innerHTML = `<p class="empty">Sin hallazgos en ${esc(y)}: todas las empresas tienen sus documentos al día.</p>`;
-    return;
-  }
-  const vis = verTodas ? con : con.slice(0, TOP);
-  const max = Math.max(1, ...vis.flatMap((e) => e.filas.flatMap((r) => r.vals.filter((v) => v != null))));
-  const conDatos = meses.filter(Boolean).length;
-  const desde = fs.find((f) => f.fecha.startsWith(y))?.fecha;
-
-  box.innerHTML = `<div class="hz-wrap"><table class="hz-tbl">
-<thead><tr><th class="hz-name">Empresa / Hallazgo</th>${MES.map((m) => `<th>${m}</th>`).join("")}<th>Tendencia</th></tr></thead>
-<tbody>${vis.map((e) => `<tr class="hz-emp"><td class="hz-name" colspan="14">${esc(e.nombre)} <small>${e.actual} hoy</small></td></tr>
-${e.filas.map((r) => `<tr><td class="hz-name hz-sub">${esc(r.label)}</td>${r.vals.map((v, i) => heat(v, max, `${e.nombre} · ${r.label} · ${MES[i]} ${y}`)).join("")}<td>${spark(r.vals, r.label)}</td></tr>`).join("")}`).join("")}
-</tbody></table></div>
-<div class="hz-foot">
-  <p class="empty">Cada celda = documentos (de la empresa y de sus trabajadores) con ese problema al cierre del mes; el mes en curso muestra hoy. Más rojo = más documentos. "—" = sin datos ese mes${desde ? ` (registro desde el ${desde.split("-").reverse().join("-")})` : ""}. Tendencia: primer vs. último mes con datos${conDatos < 2 ? " — aparecerá cuando haya 2 meses registrados" : ""}.${sin ? ` ${sin} empresa${sin > 1 ? "s" : ""} sin hallazgos no se muestra${sin > 1 ? "n" : ""}.` : ""}</p>
-  ${con.length > TOP ? `<button id="stHallMore">${verTodas ? `Ver solo las ${TOP} con más hallazgos` : `Ver las ${con.length} empresas`}</button>` : ""}
-</div>`;
-  $("stHallMore")?.addEventListener("click", () => { verTodas = !verTodas; render(); });
+// Fotos diarias con hallazgos automáticos; la de hoy se reemplaza por los datos en vivo.
+function cierresAuto() {
+  const hoy = HIST.agregados;
+  const fs = HIST.historial.filter((h) => h.fecha !== hoy?.fecha && h.empresas && Object.values(h.empresas).some((e) => e.hall));
+  if (hoy) fs.push(hoy);
+  fs.sort((a, b) => a.fecha.localeCompare(b.fecha));
+  const m = {}; fs.forEach((f) => (m[f.fecha.slice(0, 7)] = f)); // última foto de cada mes
+  return m;
 }
 
-$("stHallYear")?.addEventListener("change", render);
-$("stHallTipo")?.addEventListener("change", render);
-H.onUpdate(render);
+function renderMatriz() {
+  const box = $("stHall"), selY = $("stHallYear"), selT = $("stHallTipo");
+  if (!box) return;
+  const all = Object.values(H).filter((h) => h.fecha);
+  const cierres = cierresAuto();
+  const tv = selT.value;
+  selT.innerHTML = `<option value="">Todos los hallazgos</option><optgroup label="Automáticos (Doc. Trabajadores / Empresa)">${AUTO.map(([k, , l]) => `<option value="a:${k}">${esc(l)}</option>`).join("")}</optgroup>`
+    + `<optgroup label="Registrados por ti">${tipos().map((t) => `<option value="m:${t._id}">${esc(t.nombre)}</option>`).join("")}</optgroup>`;
+  selT.value = [...selT.options].some((o) => o.value === tv) ? tv : "";
+  const ft = selT.value, fKind = ft.slice(0, 1), fId = ft.slice(2);
+
+  const cur = today();
+  const years = [...new Set([cur.slice(0, 4), ...all.map((h) => h.fecha.slice(0, 4)), ...Object.keys(cierres).map((k) => k.slice(0, 4))])].sort((a, b) => b.localeCompare(a));
+  const y = years.includes(selY.value) ? selY.value : years[0];
+  selY.innerHTML = years.map((v) => `<option${v === y ? " selected" : ""}>${v}</option>`).join("");
+  // Meses que cuentan: hasta el mes actual (los futuros quedan en blanco).
+  const lastM = y < cur.slice(0, 4) ? 11 : y > cur.slice(0, 4) ? -1 : parseInt(cur.slice(5, 7), 10) - 1;
+
+  const grupos = {}; // contratista -> clave de fila -> { label, auto, vals[12] }
+  // 1) Automáticos: valor al cierre de cada mes (null si no hay foto con detalle ese mes).
+  if (fKind !== "m") {
+    MES.forEach((_, m) => {
+      const f = cierres[`${y}-${pad(m + 1)}`];
+      if (!f || m > lastM) return;
+      Object.entries(f.empresas).forEach(([id, e]) => {
+        if (!e.hall) return;
+        AUTO.forEach(([k, , label]) => {
+          if (fKind === "a" && fId !== k) return;
+          const g = ((grupos[id] ||= {})["a:" + k] ||= { label, auto: true, ord: AUTO.findIndex((x) => x[0] === k), vals: Array(12).fill(null) });
+          g.vals[m] = e.hall[k] || 0;
+        });
+      });
+    });
+  }
+  // 2) Registrados a mano: suma de cantidades del mes (0 si no hubo registros).
+  if (fKind !== "a") {
+    all.filter((h) => h.fecha.startsWith(y) && (!ft || h.tipo === fId)).forEach((h) => {
+      const m = parseInt(h.fecha.slice(5, 7), 10) - 1;
+      const g = ((grupos[h.contratista_id] ||= {})["m:" + h.tipo] ||= { label: tipoNombre(h), auto: false, vals: Array(12).fill(0) });
+      g.vals[m] += Number(h.cantidad) || 0;
+    });
+  }
+  const lastVal = (vals) => [...vals].reverse().find((v) => v != null) || 0;
+  const empresas = Object.entries(grupos).map(([id, rows]) => {
+    const filas = Object.values(rows).filter((r) => r.vals.some((v) => v)).map((r) => {
+      // Tendencia: desde el primer mes con dato (automático) o con registros (manual).
+      const first = r.vals.findIndex((v) => (r.auto ? v != null : v > 0));
+      const vals = r.vals.map((v, i) => (i > lastM ? null : v));
+      return { ...r, vals, trend: vals.map((v, i) => (i >= first ? v : null)) };
+    }).sort((a, b) => b.auto - a.auto || (a.ord ?? 0) - (b.ord ?? 0) || a.label.localeCompare(b.label));
+    // Orden de empresas: hallazgos del último mes con datos (lo que hay "hoy").
+    const actual = filas.reduce((s, r) => s + (r.auto ? lastVal(r.vals) : r.vals[Math.max(0, lastM)] || 0), 0);
+    return { nombre: C[id]?.nombre || cierres[Object.keys(cierres).pop()]?.empresas[id]?.nombre || "Sin contratista", filas, actual };
+  }).filter((e) => e.filas.length).sort((a, b) => b.actual - a.actual || a.nombre.localeCompare(b.nombre));
+
+  if (!empresas.length) {
+    box.innerHTML = `<p class="empty">No hay hallazgos en ${esc(y)}${ft ? " para ese tipo" : ""}. Los automáticos aparecen al importar los Excel en Doc. Trabajadores / Doc. Empresa; los demás se registran en Gestión → Hallazgos.</p>`;
+    return;
+  }
+  const vis = verTodas ? empresas : empresas.slice(0, TOP);
+  const max = Math.max(1, ...vis.flatMap((e) => e.filas.flatMap((r) => r.vals.filter((v) => v != null))));
+  box.innerHTML = `<div class="hz-wrap"><table class="hz-tbl">
+<thead><tr><th class="hz-name">Empresa / Hallazgo</th>${MES.map((m) => `<th>${m}</th>`).join("")}<th>Tendencia</th></tr></thead>
+<tbody>${vis.map((e) => `<tr class="hz-emp"><td class="hz-name" colspan="14">${esc(e.nombre)} <small>${e.actual} este mes</small></td></tr>
+${e.filas.map((r) => `<tr><td class="hz-name hz-sub">${esc(r.label)}${r.auto ? ` <span class="hz-tag" title="Calculado desde Doc. Trabajadores / Doc. Empresa">auto</span>` : ""}</td>${r.vals.map((v, i) => heat(v, max, `${e.nombre} · ${r.label} · ${MES[i]} ${y}`, r.auto && i <= lastM)).join("")}<td>${spark(r.trend, r.label)}</td></tr>`).join("")}`).join("")}
+</tbody></table></div>
+<div class="hz-foot">
+  <p class="empty">Filas <span class="hz-tag">auto</span>: documentos vencidos, rechazados o faltantes (de la empresa y sus trabajadores) al cierre de cada mes, según Doc. Trabajadores / Doc. Empresa; "—" = sin datos guardados ese mes. Demás filas: cantidad registrada a mano en Gestión → Hallazgos. Más rojo = más hallazgos. Tendencia: rojo ▲ = empeora, verde ▼ = mejora.</p>
+  ${empresas.length > TOP ? `<button type="button" data-hzmore>${verTodas ? `Ver solo las ${TOP} con más hallazgos` : `Ver las ${empresas.length} empresas`}</button>` : ""}
+</div>`;
+}
+
+function renderAll() {
+  fillFilters();
+  renderList();
+  if ($("dH").open) fillForm();
+  if ($("dHT").open) renderTipos();
+  renderMatriz();
+}
+
+// ---------------- Eventos ----------------
+["hzFC", "hzFT", "hzFD", "hzFH"].forEach((id) => $(id).addEventListener("change", renderList));
+$("hzFClear").onclick = () => { $("hzFD").value = ""; $("hzFH").value = ""; renderList(); };
+$("stHallYear").addEventListener("change", renderMatriz);
+$("stHallTipo").addEventListener("change", renderMatriz);
+$("bNewH").onclick = () => openH();
+HIST.onUpdate(() => renderMatriz());
+
+document.body.addEventListener("click", async (e) => {
+  const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
+  if ("hznew" in d) return openH();
+  if ("hzmore" in d) { verTodas = !verTodas; return renderMatriz(); }
+  if (d.hzed) return openH(H[d.hzed]);
+  if (d.hzrm) {
+    if (!isAdmin || !confirm("¿Borrar este hallazgo? No se puede deshacer.")) return;
+    try { await fbDelete(COL_H, d.hzrm); flash("Hallazgo borrado"); } catch (err) { flash("No se pudo borrar: " + err.message); }
+    return;
+  }
+  if (d.hzte) { if (!isAdmin) return; editT = d.hzte; $("htN").value = HT[editT]?.nombre || ""; $("htSubmit").textContent = "Guardar nombre"; $("htCancel").hidden = false; $("htN").focus(); return; }
+  if (d.hztd) {
+    if (!isAdmin) return;
+    const n = Object.values(H).filter((h) => h.tipo === d.hztd).length;
+    if (!confirm(`¿Quitar "${HT[d.hztd]?.nombre}" de la lista?${n ? ` Los ${n} registros que ya lo usan se mantienen.` : ""}`)) return;
+    try { await fbDelete(COL_HT, d.hztd); flash("Hallazgo quitado de la lista"); } catch (err) { flash("No se pudo quitar: " + err.message); }
+  }
+});
+
+let unsubs = [];
+onAuthStateChanged(auth, (u) => {
+  unsubs.forEach((f) => f()); unsubs = [];
+  C = {}; H = {}; HT = {};
+  if (!u) return;
+  isAdmin = u.email === ADMIN_EMAIL;
+  const ready = { c: false, h: false, ht: false };
+  const go = () => { if (ready.c && ready.h && ready.ht) renderAll(); };
+  unsubs.push(onSnapshot(collection(db, COL_C), (s) => { C = {}; s.forEach((d) => (C[d.id] = { _id: d.id, ...d.data() })); ready.c = true; go(); }, () => {}));
+  unsubs.push(onSnapshot(collection(db, COL_H), (s) => { H = {}; s.forEach((d) => (H[d.id] = { _id: d.id, ...d.data() })); ready.h = true; go(); }, () => {}));
+  unsubs.push(onSnapshot(collection(db, COL_HT), async (s) => {
+    HT = {}; s.forEach((d) => (HT[d.id] = { _id: d.id, ...d.data() }));
+    if (!s.size && isAdmin) {
+      // Primera vez: siembra la lista con los ejemplos de la matriz original.
+      try {
+        await Promise.all(TIPOS_SEED.map((n, i) => fbSave(COL_HT, "h" + pad(i + 1), { nombre: n, orden: i })));
+        await fbSave(COL_HT, "_meta", { meta: true });
+      } catch (e) { /* sin permisos: se queda vacía */ }
+    }
+    ready.ht = true; go();
+  }, () => {}));
+});

@@ -512,16 +512,16 @@ $("pEdit").onclick = () => { if (!isAdmin) return; $("dP").close(); openC(C[prof
 $("pSeeAll").onclick = () => { $("dP").close(); tab("a"); $("fC").value = profileId; renderA(); };
 
 function tab(v) {
-  const m = { a: ["tA", "vA"], c: ["tC", "vC"], e: ["tE", "vE"], r: ["tR", "vR"], dt: ["tDT", "vDT"], de: ["tDE", "vDE"], i: ["tI", "vI"], m: ["tM", "vM"] };
+  const m = { a: ["tA", "vA"], c: ["tC", "vC"], h: ["tH", "vH"], e: ["tE", "vE"], r: ["tR", "vR"], dt: ["tDT", "vDT"], de: ["tDE", "vDE"], i: ["tI", "vI"], m: ["tM", "vM"] };
   for (const k in m) { $(m[k][0]).setAttribute("aria-selected", k === v); $(m[k][1]).hidden = k !== v; }
-  try { history.replaceState(null, "", "#" + ({ a: "actividades", c: "contratistas", e: "estadisticas", r: "reporte", dt: "doc-trabajadores", de: "doc-empresa", i: "indicadores", m: "matriz" }[v])); } catch (e) {}
+  try { history.replaceState(null, "", "#" + ({ a: "actividades", c: "contratistas", h: "hallazgos", e: "estadisticas", r: "reporte", dt: "doc-trabajadores", de: "doc-empresa", i: "indicadores", m: "matriz" }[v])); } catch (e) {}
   if (v === "r") renderR();
   if (v === "e") renderStats();
   if (v === "i") document.dispatchEvent(new CustomEvent("tab:indicadores"));
   if (v === "dt" || v === "de") document.dispatchEvent(new CustomEvent("tab:doc-shown", { detail: v }));
   if (v === "m") document.dispatchEvent(new CustomEvent("tab:matriz"));
 }
-$("tA").onclick = () => tab("a"); $("tC").onclick = () => tab("c"); $("tE").onclick = () => tab("e"); $("tR").onclick = () => tab("r");
+$("tA").onclick = () => tab("a"); $("tC").onclick = () => tab("c"); $("tH").onclick = () => tab("h"); $("tE").onclick = () => tab("e"); $("tR").onclick = () => tab("r");
 $("tDT").onclick = () => tab("dt"); $("tDE").onclick = () => tab("de"); $("tI").onclick = () => tab("i"); $("tM").onclick = () => tab("m");
 
 document.body.addEventListener("click", async (e) => {
@@ -600,6 +600,7 @@ else if (location.hash === "#doc-trabajadores") tab("dt");
 else if (location.hash === "#doc-empresa") tab("de");
 else if (location.hash === "#indicadores") tab("i");
 else if (location.hash === "#matriz") tab("m");
+else if (location.hash === "#hallazgos") tab("h");
 
 onAuthStateChanged(auth, async (user) => {
   if (!user) { location.href = "/login.html"; return; }

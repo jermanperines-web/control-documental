@@ -290,3 +290,4 @@ dialog form{padding:22px;display:grid;gap:12px}
 .hz-trend.mute{color:var(--mute)}
 .hz-foot{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;margin-top:10px;flex-wrap:wrap}
 .hz-foot .empty{margin:0;flex:1;min-width:260px}
+.hz-tag{display:inline-block;font-size:11px;font-weight:600;padding:1px 6px;border-radius:999px;background:var(--line);color:var(--mute);vertical-align:1px}
