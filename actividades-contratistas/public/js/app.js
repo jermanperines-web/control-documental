@@ -2,6 +2,7 @@ import {
   auth, db, onAuthStateChanged, signOut,
   collection, onSnapshot, fbSave, fbDelete, newId,
 } from "/js/firebase-init.js";
+import { donut, lollipop, lineChart, gauge, bullets, treemap, initTooltips } from "/js/statcharts.js";
 
 const COL_C = "gv_contratistas";
 const COL_A = "gv_actividades";
@@ -171,24 +172,25 @@ function renderStats() {
   }
   const total = all.length;
   const byTipo = TIPOS.map(([k, n]) => [n, all.filter((a) => a.tipo === k).length, TIPO_COLOR[k]]);
-  const maxTipo = Math.max(1, ...byTipo.map((x) => x[1]));
-  $("stTipo").innerHTML = byTipo.map(([n, v, c]) => srow(n, v, maxTipo, c, total ? Math.round((v / total) * 100) : 0)).join("");
+  // Treemap: el área muestra qué tipo concentra el trabajo (el ranking ordenado ya está
+  // abajo en barras horizontales). Los tipos sin actividades se listan aparte.
+  const ceroTipo = byTipo.filter((x) => !x[1]).map((x) => x[0]);
+  $("stTipo").innerHTML = treemap(byTipo.map(([n, v, c]) => ({ label: n, value: v, color: c })), { aspect: 16 / 11 })
+    + (ceroTipo.length ? `<p class="empty" style="margin:10px 0 0">Sin actividades: ${ceroTipo.map(esc).join(", ")}.</p>` : "");
 
-  const byEstado = ESTADOS.map((e) => [e, all.filter((a) => a.estado === e).length, ESTADO_COLOR[e]]);
-  const maxEstado = Math.max(1, ...byEstado.map((x) => x[1]));
-  $("stEstado").innerHTML = byEstado.map(([n, v, c]) => srow(n, v, maxEstado, c, total ? Math.round((v / total) * 100) : 0)).join("");
+  // Dona: 4 estados fijos, total al centro.
+  $("stEstado").innerHTML = donut(ESTADOS.map((e) => ({ label: e, value: all.filter((a) => a.estado === e).length, color: ESTADO_COLOR[e] })));
 
   const porC = {};
   all.forEach((a) => { porC[a.contratista_id] = (porC[a.contratista_id] || 0) + 1; });
   const top = Object.entries(porC).map(([id, v]) => [C[id]?.nombre || "Sin contratista", v]).sort((a, b) => b[1] - a[1]).slice(0, 8);
-  const maxTop = Math.max(1, ...top.map((x) => x[1]));
-  $("stTop").innerHTML = top.length ? top.map(([n, v]) => srow(n, v, maxTop, "var(--blue)")).join("") : `<p class="empty">Sin datos.</p>`;
+  $("stTop").innerHTML = top.length ? lollipop(top.map(([n, v]) => ({ label: n, value: v }))) : `<p class="empty">Sin datos.</p>`;
 
   const now = new Date(), meses = [];
   for (let i = 5; i >= 0; i--) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); meses.push(`${d.getFullYear()}-${pad(d.getMonth() + 1)}`); }
   const porMes = meses.map((m) => [`${MES[parseInt(m.slice(5)) - 1]} ${m.slice(0, 4)}`, all.filter((a) => a.estado === "Completada" && (a.fecha_fin || "").startsWith(m)).length]);
-  const maxMes = Math.max(1, ...porMes.map((x) => x[1]));
-  $("stMes").innerHTML = porMes.map(([n, v]) => srow(n, v, maxMes, "var(--g)")).join("");
+  // Serie de tiempo: siempre de izquierda a derecha (líneas con puntos).
+  $("stMes").innerHTML = lineChart(porMes.map(([n, v]) => ({ label: n, value: v })));
 
   const years = [...new Set(all.map((a) => (a.fecha || "").slice(0, 4)).filter(Boolean))].sort((a, b) => b.localeCompare(a));
   const curYear = String(new Date().getFullYear());
@@ -222,13 +224,16 @@ function renderRank() {
     return [n, ok, c.length];
   }).filter((x) => x[2]).sort((a, b) => b[1] / b[2] - a[1] / a[2]);
   $("stPlazo").innerHTML = comp.length || vencN
-    ? `<div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));margin-bottom:12px">
-  <div><b style="color:${comp.length ? colPct(pctOk) : "inherit"}">${comp.length ? pctOk + "%" : "—"}</b><span>a tiempo</span></div>
-  <div><b>${okN}</b><span>completadas a tiempo</span></div>
-  <div><b style="color:${tardeN ? "var(--red)" : "inherit"}">${tardeN}</b><span>completadas fuera de plazo</span></div>
-  <div><b style="color:${vencN ? "var(--red)" : "inherit"}">${vencN}</b><span>vencidas sin completar</span></div>
-</div>${porTipo.map(([n, ok, t]) => { const p = Math.round((ok / t) * 100); return `<div class="srow wide"><span class="sl">${esc(n)} <small>(${ok} de ${t})</small></span><span class="strack"><i style="width:${p}%;background:${colPct(p)}"></i></span><span class="sv">${p}%</span></div>`; }).join("")}
-<p class="empty" style="margin:10px 0 0">En rojo: bajo ${PLAZO_META}% a tiempo, o actividades atrasadas.</p>`
+    ? `<div class="plazo">
+  <div class="plazo-g">${gauge(comp.length ? pctOk : null, { meta: PLAZO_META, color: comp.length ? colPct(pctOk) : "var(--axis)" })}</div>
+  <div class="kpis plazo-k">
+    <div><b>${okN}</b><span>completadas a tiempo</span></div>
+    <div><b style="color:${tardeN ? "var(--red)" : "inherit"}">${tardeN}</b><span>completadas fuera de plazo</span></div>
+    <div><b style="color:${vencN ? "var(--red)" : "inherit"}">${vencN}</b><span>vencidas sin completar</span></div>
+  </div>
+</div>
+${porTipo.length ? bullets(porTipo.map(([n, ok, t]) => { const p = Math.round((ok / t) * 100); return { label: n, sub: `${ok} de ${t}`, pct: p, color: colPct(p) }; }), { meta: PLAZO_META }) : ""}
+<p class="empty" style="margin:10px 0 0">La línea vertical marca la meta de ${PLAZO_META}% a tiempo. En rojo: bajo la meta, o actividades atrasadas.</p>`
     : `<p class="empty">No hay actividades completadas ni vencidas en ${esc(year)}.</p>`;
 
   const gens = Object.values(A).filter((a) => a.tipo === "gen" && a.detalle);
@@ -236,11 +241,16 @@ function renderRank() {
   gens.forEach((a) => { porDoc[a.detalle] = (porDoc[a.detalle] || 0) + 1; });
   const docRank = Object.entries(porDoc).sort((a, b) => b[1] - a[1]);
   const maxDoc = Math.max(1, ...docRank.map((x) => x[1]));
+  // Hasta 5 documentos distintos: treemap (se ve de un vistazo cuál pesa más).
+  // Más de 5: barras horizontales, que leen mejor nombres largos y diferencias pequeñas.
   $("stDocs").innerHTML = docRank.length
-    ? docRank.map(([n, v], i) => srow(`${i + 1}. ${n}`, v, maxDoc, "var(--v2)", null, true)).join("")
+    ? docRank.length <= 5
+      ? treemap(docRank.map(([n, v]) => ({ label: n, value: v })))
+      : docRank.map(([n, v], i) => srow(`${i + 1}. ${n}`, v, maxDoc, "var(--v2)", null, true)).join("")
     : `<p class="empty">Aún no hay actividades de "Generación de documentos" con un documento elegido.</p>`;
 }
 $("stYear").addEventListener("change", renderRank);
+initTooltips($("vE"));
 
 function renderAll() { fillSelects(); renderPanel(); renderA(); renderC(); if (!$("vR").hidden) renderR(); if (!$("vE").hidden) renderStats(); if ($("dDocs").open) renderDocList(); }
 

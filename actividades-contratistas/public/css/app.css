@@ -231,3 +231,46 @@ dialog form{padding:22px;display:grid;gap:12px}
 .tintcard .dot i{width:8px;height:8px;border-radius:50%;background:var(--tc-c);display:inline-block}
 .tintcard b{display:block;font:600 22px/1.3 "Space Grotesk",sans-serif;margin-top:3px;color:var(--tc-c)}
 @media(max-width:620px){.cump-row{flex-direction:column;align-items:stretch}.donut{margin:0 auto}}
+/* Estadísticas: gráficos variados por tipo de dato (statcharts.js) */
+.tmap.tall{max-height:none}
+.sdonut{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:14px 22px;align-items:center}
+.sdonut svg{width:100%;max-width:190px;height:auto;justify-self:center}
+.sdonut circle[data-tip]{cursor:default;outline:none}
+.dnum,.dlab{pointer-events:none}
+.dnum{font:600 34px "Space Grotesk",sans-serif;fill:var(--ink)}
+.dlab{font-size:13px;fill:var(--mute)}
+.dleg{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:14px}
+.dleg li{display:grid;grid-template-columns:12px minmax(0,1fr) auto 2.8em;text-align:right;gap:8px;align-items:center}
+.dleg i{width:12px;height:12px;border-radius:3px}
+.dleg span{color:var(--mute);text-align:left}.dleg b{font-variant-numeric:tabular-nums}.dleg small{color:var(--mute);text-align:right;font-variant-numeric:tabular-nums}
+.lrow{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 2.6em;gap:10px;align-items:center;font-size:14px;margin:9px 0;border-radius:6px}
+.lrow .sl{color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ltrack{position:relative;height:12px;margin-inline-end:7px}
+.ltrack::before{content:"";position:absolute;inset:5px 0;background:var(--line);border-radius:2px}
+.ltrack i{position:absolute;left:0;top:5px;height:2px;border-radius:2px}
+.ltrack b{position:absolute;top:0;width:12px;height:12px;border-radius:50%;transform:translateX(-50%);box-shadow:0 0 0 2px var(--mist)}
+.linec{width:100%;height:auto;display:block;overflow:visible}
+.linec .grid{stroke:var(--line);stroke-width:1}.linec .base{stroke:var(--axis);stroke-width:1}
+.linec .tick{font-size:12px;fill:var(--mute)}
+.linec .pv{font-size:13px;font-weight:600;fill:var(--ink)}
+.linec .pt{outline:none}.linec .pt:focus-visible circle{stroke:var(--ink)}
+.plazo{display:grid;grid-template-columns:minmax(200px,260px) minmax(0,1fr);gap:12px 24px;align-items:center;margin-bottom:14px}
+.plazo-k{margin:0}
+.gauge{width:100%;height:auto;display:block;overflow:visible}
+.gnum{font:600 34px "Space Grotesk",sans-serif}
+.gmeta{font-size:11px;fill:var(--mute)}
+.brow{display:grid;grid-template-columns:minmax(0,24em) minmax(0,1fr) 3.4em;gap:10px;align-items:center;font-size:14px;margin:9px 0;border-radius:6px}
+.brow .sl{color:var(--mute)}.brow .sl small{font-size:12px}
+.bhead{margin:0 0 -4px;height:16px}
+.baxis{position:relative;height:16px}
+.baxis em{position:absolute;transform:translateX(-50%);font-style:normal;font-size:11px;color:var(--mute);white-space:nowrap}
+.btrack{position:relative;height:12px;border-radius:4px;background:var(--line)}
+.btrack i{position:absolute;left:0;top:2px;bottom:2px;border-radius:0 4px 4px 0}
+.btrack b{position:absolute;left:var(--meta);top:-5px;bottom:-5px;width:2px;margin-left:-1px;background:var(--ink);border-radius:1px}
+.tmap{position:relative;width:100%;max-height:300px;min-height:160px}
+.tcell{position:absolute;box-sizing:border-box;border:2px solid var(--mist);border-radius:6px;background:color-mix(in srgb,var(--c) var(--t,26%),var(--card));overflow:hidden;padding:8px 10px;box-shadow:inset 4px 0 0 var(--c)}
+.tcell span{display:block;font-size:13px;line-height:1.3;color:var(--ink);hyphens:auto;overflow-wrap:break-word}
+.tcell b{font:600 18px "Space Grotesk",sans-serif;margin-inline-end:4px}
+[data-tip]:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+.vtip{position:fixed;z-index:20;display:none;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 10px;border-radius:8px;max-width:280px;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+@media(max-width:600px){.plazo{grid-template-columns:minmax(0,1fr)}.plazo-g{max-width:260px;margin:auto}.brow{grid-template-columns:minmax(0,1fr) 3em}.brow .sl{grid-column:1/-1}.bhead{display:none}.lrow{grid-template-columns:minmax(0,8em) minmax(0,1fr) 2.2em}}
