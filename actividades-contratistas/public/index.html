@@ -107,6 +107,23 @@
 
   <section id="vI" hidden>
     <p class="sub">Mismos indicadores que el informe de acreditación, en vivo y con la variación semana/mes a mes.</p>
+
+    <div class="chartbox" style="margin-bottom:14px">
+      <h3 style="margin:0 0 4px;font:600 16px/1.3 Inter,sans-serif">Cumplimiento de actividades</h3>
+      <p class="sub" style="margin:0 0 16px">Se considera cumplida una actividad completada en su fecha programada o antes.</p>
+      <div class="cump-row">
+        <div class="donut" id="iActDonut"><div class="donut-hole"><b id="iActPct">—</b><span id="iActEstado"></span></div></div>
+        <div class="flatcards" id="iActFlat"></div>
+      </div>
+      <p class="cump-note" id="iActNota"></p>
+    </div>
+
+    <div class="chartbox" style="margin-bottom:14px">
+      <h3 style="margin:0 0 4px;font:600 16px/1.3 Inter,sans-serif">Actividades por estado</h3>
+      <p class="sub" style="margin:0 0 16px">Cada actividad cuenta una sola vez, según su estado actual.</p>
+      <div class="tintcards" id="iActEstados"></div>
+    </div>
+
     <div id="iBalance" class="kpis"></div>
     <div class="chartgrid">
       <div class="chartbox"><canvas id="chRankingEmpresa" height="420"></canvas></div>
@@ -249,6 +266,7 @@
 <script type="module" src="/js/docs.js"></script>
 <script type="module" src="/js/reporte.js"></script>
 <script type="module" src="/js/indicadores.js"></script>
+<script type="module" src="/js/avance.js"></script>
 <script type="module" src="/js/matriz.js"></script>
 </body>
 </html>
