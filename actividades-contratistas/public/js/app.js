@@ -6,6 +6,7 @@ import {
 const COL_C = "gv_contratistas";
 const COL_A = "gv_actividades";
 const COL_T = "gv_tipos";
+const COL_DG = "gv_docgen";
 const ADMIN_EMAIL = "jermanperines@gmail.com";
 let isAdmin = true;
 
@@ -22,7 +23,9 @@ const TIPOS_SEED = [
 let TIPOS = TIPOS_SEED;
 const paletteSlot = (i) => "v" + ((i % 8) + 1);
 const ESTADOS = ["Pendiente", "En curso", "Con observaciones", "Completada"];
-const DOC_GEN = [
+// Documentos iniciales de "Generación de documentos": valor por defecto hasta que
+// llegue la primera instantánea de Firestore, y semilla de gv_docgen si está vacía.
+const DOC_GEN_SEED = [
   "Reglamento Interno de Higiene y Seguridad (RIOHS)",
   "Política SST",
   "Programa de prevención de riesgos",
@@ -36,6 +39,7 @@ const DOC_GEN = [
   "Organigrama",
   "Otro",
 ];
+let DOC_GEN = DOC_GEN_SEED;
 const $ = (id) => document.getElementById(id);
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -48,8 +52,8 @@ const fmt = (s) => { if (!s) return ""; const [y, m, d] = s.split("-").map(Numbe
 const tipoN = (k) => (TIPOS.find((t) => t[0] === k) || [k, k])[1];
 const tipoDet = (k) => (TIPOS.find((t) => t[0] === k) || [])[2] || "Detalle";
 
-let C = {}, A = {}, T = {};
-let unsubC = null, unsubA = null, unsubT = null;
+let C = {}, A = {}, T = {}, DG = {};
+let unsubC = null, unsubA = null, unsubT = null, unsubDG = null;
 
 function rebuildTipos() {
   const entries = Object.entries(T);
@@ -238,7 +242,7 @@ function renderRank() {
 }
 $("stYear").addEventListener("change", renderRank);
 
-function renderAll() { fillSelects(); renderPanel(); renderA(); renderC(); if (!$("vR").hidden) renderR(); if (!$("vE").hidden) renderStats(); }
+function renderAll() { fillSelects(); renderPanel(); renderA(); renderC(); if (!$("vR").hidden) renderR(); if (!$("vE").hidden) renderStats(); if ($("dDocs").open) renderDocList(); }
 
 function fillTipoFilter() {
   const v = $("fT").value;
@@ -258,11 +262,90 @@ const setDet = () => {
   const t = TIPOS.find((t) => t[0] === $("aT").value) || ["", "", "Detalle"];
   $("aXl").firstChild.textContent = t[2];
   const isGen = t[0] === "gen";
-  $("aX").hidden = isGen; $("aXs").hidden = !isGen;
+  $("aX").hidden = isGen; $("aXsRow").hidden = !isGen;
   if (isGen) $("aXs").innerHTML = DOC_GEN.map((d) => `<option>${esc(d)}</option>`).join("");
   else $("aX").type = t[0] === "cap" || t[0] === "rev" ? "number" : "text";
 };
 $("aT").addEventListener("change", () => { setDet(); setDetVal(""); });
+
+// Gestión de documentos generados (solo admin): agregar, editar y quitar.
+// Las actividades guardan el nombre del documento como texto en "detalle", así
+// que borrar una opción no afecta las actividades ya registradas.
+const genActs = (nombre) => Object.values(A).filter((a) => a.tipo === "gen" && a.detalle === nombre);
+const dgSorted = () => Object.entries(DG).sort((a, b) => (a[1].orden ?? 0) - (b[1].orden ?? 0));
+function rebuildDocGen() {
+  DOC_GEN = dgSorted().map(([, v]) => v.nombre);
+}
+function refreshDocSelect() {
+  if (!$("dA").open || $("aT").value !== "gen") return;
+  const v = $("aXs").value;
+  setDet(); setDetVal(v);
+}
+let editDG = null;
+function resetDocForm() {
+  editDG = null;
+  $("dgN").value = ""; $("dgErr").textContent = "";
+  $("dgSubmit").textContent = "Agregar documento";
+  $("dgCancelEdit").hidden = true;
+}
+function renderDocList() {
+  const entries = dgSorted();
+  $("dgList").innerHTML = entries.length
+    ? entries.map(([k, v]) => {
+        const c = genActs(v.nombre).length;
+        return `<div class="tiprow"><span class="tipname">${esc(v.nombre)}</span><span class="tipcount">${c} actividad${c === 1 ? "" : "es"}</span><span class="tipacts"><button type="button" data-edd="${esc(k)}">Editar</button><button type="button" data-rmd="${esc(k)}">Borrar</button></span></div>`;
+      }).join("")
+    : `<p class="empty">Sin documentos todavía.</p>`;
+}
+function openDocs() {
+  if (!isAdmin) return;
+  resetDocForm();
+  renderDocList();
+  $("dDocs").showModal();
+}
+$("aXGear").onclick = openDocs;
+$("dgCancelEdit").onclick = resetDocForm;
+$("dgList").addEventListener("click", async (e) => {
+  const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
+  if (d.edd && DG[d.edd]) {
+    editDG = d.edd;
+    $("dgN").value = DG[d.edd].nombre;
+    $("dgSubmit").textContent = "Guardar cambios"; $("dgCancelEdit").hidden = false;
+    $("dgN").focus();
+  }
+  if (d.rmd && DG[d.rmd]) {
+    const label = DG[d.rmd].nombre, n = genActs(label).length;
+    const msg = n
+      ? `¿Borrar "${label}"? ${n} actividad${n > 1 ? "es" : ""} ya registrada${n > 1 ? "s" : ""} seguirán mostrando este documento, pero ya no podrás elegirlo para actividades nuevas. No se puede deshacer.`
+      : `¿Borrar "${label}"? No se puede deshacer.`;
+    if (!confirm(msg)) return;
+    if (editDG === d.rmd) resetDocForm();
+    try { await fbDelete(COL_DG, d.rmd); flash("Documento borrado"); } catch (err) { flash("No se pudo borrar: " + err.message); }
+  }
+});
+$("fmDoc").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const nombre = $("dgN").value.trim();
+  if (!nombre) { $("dgErr").textContent = "Falta el nombre."; return; }
+  const dup = Object.entries(DG).some(([k, v]) => k !== editDG && v.nombre.toLowerCase() === nombre.toLowerCase());
+  if (dup) { $("dgErr").textContent = "Ese documento ya está en la lista."; return; }
+  try {
+    if (editDG) {
+      const prev = DG[editDG] || {};
+      await fbSave(COL_DG, editDG, { nombre, orden: prev.orden ?? 0 });
+      // Las actividades que usaban el nombre anterior pasan al nombre nuevo,
+      // para que el ranking de documentos y los reportes no se separen en dos.
+      const viejas = prev.nombre && prev.nombre !== nombre ? genActs(prev.nombre) : [];
+      for (const a of viejas) await fbSave(COL_A, a._id, { ...a, detalle: nombre });
+      flash(viejas.length ? `Documento actualizado (y ${viejas.length} actividad${viejas.length > 1 ? "es" : ""})` : "Documento actualizado");
+    } else {
+      const orden = Math.max(-1, ...Object.values(DG).map((v) => v.orden ?? 0)) + 1;
+      await fbSave(COL_DG, newId(COL_DG), { nombre, orden });
+      flash("Documento agregado");
+    }
+    resetDocForm();
+  } catch (err) { $("dgErr").textContent = "No se pudo guardar: " + err.message; }
+});
 
 // Gestión de tipos de actividad (solo admin): agregar, editar y quitar.
 let editT = null;
@@ -522,6 +605,7 @@ onAuthStateChanged(auth, async (user) => {
   if (unsubC) unsubC();
   if (unsubA) unsubA();
   if (unsubT) unsubT();
+  if (unsubDG) unsubDG();
   let gotC = false, gotA = false;
   const ready = () => { if (gotC && gotA) $("sync").textContent = "☁️ Guardado en la nube"; };
   unsubC = onSnapshot(
@@ -549,6 +633,26 @@ onAuthStateChanged(auth, async (user) => {
       rebuildTipos();
       fillTipoFilter(); fillTipoA(); renderTipList();
       renderAll();
+    },
+    () => flash("No se pudo conectar con la base de datos.")
+  );
+  unsubDG = onSnapshot(
+    collection(db, COL_DG),
+    async (snap) => {
+      // "_meta" marca que la lista ya se sembró una vez: así, si el admin borra
+      // todos los documentos, la lista queda vacía en vez de volver a la inicial.
+      if (!snap.docs.length) {
+        if (!isAdmin) return;
+        for (let i = 0; i < DOC_GEN_SEED.length; i++) {
+          await fbSave(COL_DG, "d" + pad(i + 1), { nombre: DOC_GEN_SEED[i], orden: i }).catch(() => {});
+        }
+        await fbSave(COL_DG, "_meta", { meta: true }).catch(() => {});
+        return;
+      }
+      DG = {}; snap.docs.forEach((d) => { if (!d.data().meta) DG[d.id] = d.data(); });
+      rebuildDocGen();
+      refreshDocSelect();
+      if ($("dDocs").open) renderDocList();
     },
     () => flash("No se pudo conectar con la base de datos.")
   );
