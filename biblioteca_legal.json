@@ -1708,5 +1708,74 @@
     "verificado": false,
     "nota": "Fuente ACHS (no oficial) y resumen de página, sin numerales. No se confirmó el número de la Resolución Exenta ni los niveles de acción. Cotejar con documento Minsal.",
     "jerarquia": []
+  },
+  {
+    "id": "DS63-6R",
+    "norma": "DS 63/2005 (Ministerio del Trabajo y Previsión Social)",
+    "articulo": "Art. 6, letra r)",
+    "titulo": "Formación satisfactoria en los métodos de trabajo (manejo manual de cargas)",
+    "resumen": "El reglamento de aplicación de la Ley 20.001 (peso máximo de carga humana) define la 'formación satisfactoria en los métodos de trabajo' como la capacitación de los trabajadores en los metodos correctos para la manipulacion manual de cargas, de forma de reducir los riesgos a que estan expuestos; es parte de las obligaciones del empleador frente al manejo manual de carga.",
+    "riesgos": [
+      "R1"
+    ],
+    "jerarquia": [
+      "4-Administrativo"
+    ],
+    "fuente": "https://www.bcn.cl/leychile/navegar?idNorma=241855",
+    "estado": "vigente",
+    "verificado": true,
+    "literal": true
+  },
+  {
+    "id": "DS8-ELEC",
+    "norma": "DS 8/2019 (Ministerio de Energía)",
+    "articulo": "Texto completo",
+    "titulo": "Reglamento de Seguridad de las Instalaciones de Consumo de Energía Eléctrica",
+    "resumen": "Establece las exigencias minimas de seguridad para el diseño, construccion, puesta en servicio, operacion, reparacion y mantenimiento de instalaciones electricas de consumo. No fija un articulo especifico de capacitacion del trabajador expuesto a riesgo electrico; la obligacion de formar a quienes operan o intervienen estas instalaciones se respalda ademas en el deber general de informacion/capacitacion (DS44 Art.16, CT Art.184) y en la normativa SEC de habilitacion de instaladores electricos.",
+    "riesgos": [
+      "F1",
+      "F2",
+      "F3",
+      "F4"
+    ],
+    "jerarquia": [],
+    "fuente": "https://www.bcn.cl/leychile/navegar?idNorma=1143069",
+    "estado": "vigente",
+    "verificado": true,
+    "literal": false
+  },
+  {
+    "id": "DS594-7082",
+    "norma": "DS 594/1999 (Ministerio de Salud)",
+    "articulo": "Arts. 70 a 82",
+    "titulo": "Límites de exposición ocupacional a ruido y Protocolo de Exposición Ocupacional a Ruido (PREXOR)",
+    "resumen": "Fija los limites permisibles de exposicion ocupacional a ruido y la obligacion de implementar un programa de conservacion auditiva (PREXOR) en los lugares de trabajo donde se superen los niveles de accion, incluyendo el uso de protectores auditivos y la vigilancia de la salud auditiva de los trabajadores expuestos.",
+    "riesgos": [
+      "P1"
+    ],
+    "jerarquia": [
+      "4-Administrativo"
+    ],
+    "fuente": "https://www.bcn.cl/leychile/navegar?idNorma=167766",
+    "estado": "vigente",
+    "verificado": true,
+    "literal": false
+  },
+  {
+    "id": "DEC21-2023-NT232",
+    "norma": "Decreto 21/2023 (Ministerio de Salud)",
+    "articulo": "Texto completo (aprueba Norma Técnica N°232)",
+    "titulo": "Norma Técnica para el manejo y profilaxis post-exposición laboral a sangre y fluidos corporales",
+    "resumen": "Establece el procedimiento que deben seguir los organismos administradores y las entidades empleadoras ante un accidente laboral con exposicion a sangre u otros fluidos corporales potencialmente infecciosos: precauciones estandar, uso de EPP, manejo de material cortopunzante, notificacion (DIAT) y profilaxis post-exposicion.",
+    "riesgos": [
+      "Q1"
+    ],
+    "jerarquia": [
+      "4-Administrativo"
+    ],
+    "fuente": "https://www.diariooficial.interior.gob.cl/publicaciones/2023/04/26/43536/01/2304798.pdf",
+    "estado": "vigente",
+    "verificado": true,
+    "literal": false
   }
 ]
