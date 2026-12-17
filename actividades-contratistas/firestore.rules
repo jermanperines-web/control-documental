@@ -1,0 +1,49 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function myEmail() { return request.auth.token.email.lower(); }
+    function isAdmin() { return signedIn() && myEmail() == "jermanperines@gmail.com"; }
+
+    // Actividades, contratistas y seguimiento documental:
+    // cualquier cuenta lee, solo el administrador escribe.
+    match /gv_contratistas/{id}   { allow read: if signedIn(); allow write: if isAdmin(); }
+    match /gv_actividades/{id}    { allow read: if signedIn(); allow write: if isAdmin(); }
+    match /gv_doc_trab/{id}       { allow read: if signedIn(); allow write: if isAdmin(); }
+    match /gv_doc_emp/{id}        { allow read: if signedIn(); allow write: if isAdmin(); }
+    match /gv_doc_historial/{id}  { allow read: if signedIn(); allow write: if isAdmin(); }
+    match /gv_tipos/{id}          { allow read: if signedIn(); allow write: if isAdmin(); }
+    match /gv_docgen/{id}         { allow read: if signedIn(); allow write: if isAdmin(); }
+    match /gv_hallazgos/{id}      { allow read: if signedIn(); allow write: if isAdmin(); }
+    match /gv_hallazgo_tipos/{id} { allow read: if signedIn(); allow write: if isAdmin(); }
+
+    // Matriz de Eisenhower: directorio de personas (cada cuenta escribe solo su ficha).
+    match /gv_matriz_usuarios/{uid} {
+      allow read: if signedIn();
+      allow write: if signedIn() && request.auth.uid == uid
+                   && request.resource.data.email == myEmail();
+    }
+
+    // Matriz de Eisenhower: tareas.
+    // - Admin: todo.
+    // - Usuario: ve las tareas donde participa (su matriz o delegadas a él);
+    //   crea tareas solo en su propia matriz; edita y borra las que creó;
+    //   en las que le asignaron/delegaron solo actualiza el avance.
+    match /gv_matriz/{id} {
+      function participa(d) { return signedIn() && myEmail() in d.participantes; }
+      allow read: if isAdmin() || participa(resource.data);
+      allow create: if isAdmin() || (
+        participa(request.resource.data)
+        && request.resource.data.duenio == myEmail()
+        && request.resource.data.creadoPor == myEmail());
+      allow update: if isAdmin() || (participa(resource.data) && (
+        (resource.data.creadoPor == myEmail()
+          && request.resource.data.creadoPor == resource.data.creadoPor
+          && request.resource.data.duenio == resource.data.duenio
+          && participa(request.resource.data))
+        || request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(["estado", "evidencia", "completadaEn", "actualizadoPor", "_updatedAt"])));
+      allow delete: if isAdmin() || (signedIn() && resource.data.creadoPor == myEmail());
+    }
+  }
+}

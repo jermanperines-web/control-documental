@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Actividades con contratistas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/shared.css">
+<link rel="stylesheet" href="/css/app.css">
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+  <div><h1>Actividades con contratistas</h1><p class="sub">Revisión y generación de documentos, reuniones de seguimiento y capacitaciones Tazki. <span id="sync" class="note"></span></p></div>
+  <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+    <div class="who"><span>🔒 Conectado como <b id="whoName">…</b><span id="roleTag" class="tag"></span></span><button id="logout">Cerrar sesión</button></div>
+  </div>
+</div></header>
+<section class="band hero" aria-label="Panel resumen"><div class="wrap">
+  <div>
+    <div class="big"><div class="num" id="kLate">0</div><p id="kLateTxt">actividades vencidas</p></div>
+    <div class="kpis"><div><b id="kOpen">0</b><span>abiertas</span></div><div><b id="kWeek">0</b><span>en los próximos 7 días</span></div><div><b id="kDone">0</b><span>completadas este mes</span></div></div>
+    <div class="bars" id="bars"></div>
+  </div>
+  <div class="next"><h2>Próximas actividades</h2><ol id="next"></ol></div>
+</div></section>
+
+<main class="band"><div class="wrap app-layout">
+  <aside class="sidenav" aria-label="Secciones">
+    <div class="sidenav-top">
+      <div class="sidenav-search"><span aria-hidden="true">🔍</span><input id="svQ" type="search" placeholder="Buscar" aria-label="Buscar sección"></div>
+      <button type="button" class="sidenav-toggle" id="svToggle" aria-expanded="true" aria-label="Contraer panel" title="Contraer panel">‹</button>
+    </div>
+    <nav role="tablist">
+      <div class="sidenav-group" data-sv-group>
+        <button type="button" class="sidenav-gh" aria-expanded="true" title="Gestión">
+          <span class="sidenav-gi" aria-hidden="true">🗂️</span><span class="sidenav-gl">Gestión</span><span class="sidenav-chev" aria-hidden="true">›</span>
+        </button>
+        <div class="sidenav-items">
+          <div class="sidenav-actions admin-only">
+            <button type="button" id="bNewA">+ Nueva actividad</button>
+            <button type="button" id="bNewC">+ Nuevo contratista</button>
+            <button type="button" id="bNewH">+ Nuevo hallazgo</button>
+          </div>
+          <button role="tab" id="tA" aria-selected="true">Actividades</button>
+          <button role="tab" id="tC" aria-selected="false">Contratistas</button>
+          <button role="tab" id="tH" aria-selected="false">Hallazgos</button>
+          <button role="tab" id="tE" aria-selected="false">Estadísticas</button>
+        </div>
+      </div>
+      <div class="sidenav-group" data-sv-group>
+        <button type="button" class="sidenav-gh" aria-expanded="true" title="Reportes">
+          <span class="sidenav-gi" aria-hidden="true">🗓️</span><span class="sidenav-gl">Reportes</span><span class="sidenav-chev" aria-hidden="true">›</span>
+        </button>
+        <div class="sidenav-items">
+          <button role="tab" id="tR" aria-selected="false">Reporte semanal</button>
+        </div>
+      </div>
+      <div class="sidenav-group" data-sv-group>
+        <button type="button" class="sidenav-gh" aria-expanded="true" title="Documentación">
+          <span class="sidenav-gi" aria-hidden="true">📄</span><span class="sidenav-gl">Documentación</span><span class="sidenav-chev" aria-hidden="true">›</span>
+        </button>
+        <div class="sidenav-items">
+          <button role="tab" id="tDT" aria-selected="false">Doc. Trabajadores</button>
+          <button role="tab" id="tDE" aria-selected="false">Doc. Empresa</button>
+          <button role="tab" id="tI" aria-selected="false">Indicadores</button>
+        </div>
+      </div>
+      <div class="sidenav-group" data-sv-group>
+        <button type="button" class="sidenav-gh" aria-expanded="true" title="Priorización">
+          <span class="sidenav-gi" aria-hidden="true">🎯</span><span class="sidenav-gl">Priorización</span><span class="sidenav-chev" aria-hidden="true">›</span>
+        </button>
+        <div class="sidenav-items">
+          <button role="tab" id="tM" aria-selected="false">Matriz de prioridades</button>
+        </div>
+      </div>
+    </nav>
+  </aside>
+  <div class="sidenav-content">
+
+  <section id="vA">
+    <div class="filters">
+      <input id="fQ" type="search" placeholder="Buscar por descripción, contratista o nota" aria-label="Buscar">
+      <select id="fT" aria-label="Tipo"><option value="">Todos los tipos</option></select>
+      <select id="fE" aria-label="Estado"><option value="">Todos los estados</option><option value="abiertas">Abiertas</option><option value="vencidas">Vencidas</option></select>
+      <select id="fC" aria-label="Contratista"><option value="">Todos los contratistas</option></select>
+      <label class="finline">Desde <input id="fDesde" type="date" aria-label="Desde"></label>
+      <label class="finline">Hasta <input id="fHasta" type="date" aria-label="Hasta"></label>
+      <button type="button" id="fClear">Quitar fechas</button>
+    </div>
+    <div id="tblA"></div>
+  </section>
+
+  <section id="vC" hidden><div id="tblC"></div></section>
+
+  <section id="vH" hidden>
+    <p class="sub" style="margin:0 0 10px">Hallazgos documentales que registras tú en las revisiones. Se suman a la Matriz de auditoría documental en Estadísticas, junto a los automáticos (vencidos, rechazados y faltantes).</p>
+    <div class="filters">
+      <select id="hzFC" aria-label="Contratista"><option value="">Todos los contratistas</option></select>
+      <select id="hzFT" aria-label="Hallazgo"><option value="">Todos los hallazgos</option></select>
+      <label class="finline">Desde <input id="hzFD" type="date" aria-label="Desde"></label>
+      <label class="finline">Hasta <input id="hzFH" type="date" aria-label="Hasta"></label>
+      <button type="button" id="hzFClear">Quitar fechas</button>
+    </div>
+    <div id="hzTbl"></div>
+  </section>
+
+  <section id="vE" hidden>
+    <div class="stats">
+      <div class="card"><h3>Actividades por tipo</h3><div id="stTipo"></div></div>
+      <div class="card"><h3>Actividades por estado</h3><div id="stEstado"></div></div>
+      <div class="card"><h3>Contratistas con más actividades</h3><div id="stTop"></div></div>
+      <div class="card"><h3>Completadas por mes (últimos 6 meses)</h3><div id="stMes"></div></div>
+      <div class="card" style="grid-column:1/-1">
+        <h3>Ranking anual de actividades <select id="stYear" aria-label="Año" style="min-height:32px;margin-inline-start:8px"></select></h3>
+        <div id="stRank"></div>
+      </div>
+      <div class="card" style="grid-column:1/-1">
+        <h3>Actividades completadas a tiempo <small id="stPlazoY" style="font-weight:400;color:var(--mute)"></small></h3>
+        <div id="stPlazo"></div>
+      </div>
+      <div class="card" style="grid-column:1/-1">
+        <h3>Documentos generados (ranking)</h3>
+        <div id="stDocs"></div>
+      </div>
+      <div class="card" style="grid-column:1/-1">
+        <h3>Matriz de auditoría documental: recurrencia de hallazgos por empresa
+          <select id="stHallYear" aria-label="Año" style="min-height:32px;margin-inline-start:8px"></select>
+          <select id="stHallTipo" aria-label="Hallazgo" style="min-height:32px;margin-inline-start:6px"><option value="">Todos los hallazgos</option></select>
+        </h3>
+        <div id="stHall"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="vR" hidden>
+    <div class="rhead"><div><h2 id="rT">Reporte de gestión semanal</h2><p class="sub" id="rS"></p></div>
+      <div class="filters" style="margin:0"><button id="rPrev" aria-label="Semana anterior">‹ Anterior</button><button id="rHoy">Esta semana</button><button id="rNext" aria-label="Semana siguiente">Siguiente ›</button><button class="pri" id="rCopy">Copiar reporte</button></div></div>
+    <div class="rk" id="rK"></div>
+    <div id="rB"></div>
+  </section>
+
+  <section id="vDT" hidden>
+    <p class="sub">Acreditación documental por trabajador, igual metodología que el informe de Massiva (vigentes / aplicables, excluyendo "No aplica").</p>
+    <div class="filters admin-only">
+      <label class="finline">Importar Excel de trabajadores <input type="file" id="impTrab" accept=".xlsx"></label>
+    </div>
+    <div class="chartbox"><canvas id="chDTRanking" height="260"></canvas></div>
+    <h3 style="font:600 16px/1.3 Inter,sans-serif;margin:18px 0 8px">Cumplimiento por contratista</h3>
+    <div id="tblDTResumen" style="margin-bottom:26px"></div>
+    <h3 style="font:600 16px/1.3 Inter,sans-serif;margin:0 0 8px">Detalle por trabajador</h3>
+    <div class="filters">
+      <input id="fDTQ" type="search" placeholder="Buscar trabajador, RUT o contratista" aria-label="Buscar">
+      <select id="fDTC" aria-label="Contratista"><option value="">Todos los contratistas</option></select>
+      <button type="button" class="pri admin-only" id="bNewDT">Nuevo trabajador</button>
+    </div>
+    <div id="tblDT"></div>
+  </section>
+
+  <section id="vDE" hidden>
+    <p class="sub">Documentación a nivel de empresa contratista (organigrama, política SST, matriz de riesgos, etc.).</p>
+    <div class="filters">
+      <button type="button" class="pri" id="bReportePDF">📄 Generar informe PDF (empresa + trabajadores)</button>
+    </div>
+    <div class="filters admin-only">
+      <label class="finline">Importar Excel de empresas <input type="file" id="impEmp" accept=".xlsx"></label>
+    </div>
+    <div class="chartbox"><canvas id="chDERanking" height="260"></canvas></div>
+    <div id="tblDE"></div>
+  </section>
+
+  <section id="vI" hidden>
+    <p class="sub">Mismos indicadores que el informe de acreditación, en vivo y con la variación semana/mes a mes.</p>
+
+    <div class="chartbox" style="margin-bottom:14px">
+      <h3 style="margin:0 0 4px;font:600 16px/1.3 Inter,sans-serif">Cumplimiento documental — Trabajadores</h3>
+      <p class="sub" style="margin:0 0 16px">Cumple quien tiene todos sus documentos vigentes y sin rechazo.</p>
+      <div class="cump-row">
+        <div class="donut" id="iDocTDonut"><div class="donut-hole"><b id="iDocTPct">—</b><span id="iDocTEstado"></span></div></div>
+        <div class="flatcards" id="iDocTFlat"></div>
+      </div>
+      <p class="cump-note" id="iDocTNota"></p>
+    </div>
+
+    <div class="chartbox" style="margin-bottom:14px">
+      <h3 style="margin:0 0 4px;font:600 16px/1.3 Inter,sans-serif">Documentos de trabajadores</h3>
+      <p class="sub" style="margin:0 0 16px">Un documento vencido sigue contando para el cumplimiento; los rechazados y los que faltan no.</p>
+      <div class="tintcards" id="iDocTEstados"></div>
+    </div>
+
+    <div class="chartbox" style="margin-bottom:14px">
+      <h3 style="margin:0 0 4px;font:600 16px/1.3 Inter,sans-serif">Cumplimiento documental — Empresas contratistas</h3>
+      <p class="sub" style="margin:0 0 16px">Cumple la empresa que tiene todos sus documentos vigentes y sin rechazo.</p>
+      <div class="cump-row">
+        <div class="donut" id="iDocEDonut"><div class="donut-hole"><b id="iDocEPct">—</b><span id="iDocEEstado"></span></div></div>
+        <div class="flatcards" id="iDocEFlat"></div>
+      </div>
+      <p class="cump-note" id="iDocENota"></p>
+    </div>
+
+    <div class="chartbox" style="margin-bottom:14px">
+      <h3 style="margin:0 0 4px;font:600 16px/1.3 Inter,sans-serif">Documentos de empresa</h3>
+      <p class="sub" style="margin:0 0 16px">Un documento vencido sigue contando para el cumplimiento; los rechazados y los que faltan no.</p>
+      <div class="tintcards" id="iDocEEstados"></div>
+    </div>
+
+    <div id="iBalance" class="kpis"></div>
+    <div class="chartgrid">
+      <div class="chartbox"><canvas id="chRankingEmpresa" height="420"></canvas></div>
+      <div class="chartbox"><canvas id="chVolumenTrabajadores" height="420"></canvas></div>
+      <div class="chartbox"><canvas id="chComposicionDotacion" height="320"></canvas></div>
+      <div class="chartbox"><canvas id="chDotacionTop15" height="320"></canvas></div>
+      <div class="chartbox"><canvas id="chBrechaGlobal" height="140"></canvas></div>
+      <div class="chartbox"><canvas id="chSemaforoGlobal" height="260"></canvas></div>
+      <div class="chartbox"><canvas id="chCumplimientoTipo" height="320"></canvas></div>
+    </div>
+  </section>
+  <section id="vM" hidden>
+    <div class="mx-head">
+      <div>
+        <h2 class="mx-title"><span class="mx-dots"><i class="q1"></i><i class="q2"></i><i class="q3"></i><i class="q4"></i></span>Matriz de Eisenhower</h2>
+        <p class="sub" id="mxSub">Prioriza, agenda y delega tus tareas con seguimiento.</p>
+      </div>
+      <label class="finline mx-admin" id="mxWhoL">Ver matriz de
+        <select id="mxWho" aria-label="Ver matriz de"></select>
+      </label>
+    </div>
+    <nav class="mx-tabs" role="tablist" aria-label="Vistas de la matriz">
+      <button type="button" data-mxv="matriz" aria-selected="true">📋 Matriz</button>
+      <button type="button" data-mxv="calendario" aria-selected="false">📅 Calendario</button>
+      <button type="button" data-mxv="delegacion" aria-selected="false">🤝 Delegación</button>
+      <button type="button" data-mxv="equipo" aria-selected="false" class="mx-admin">👥 Equipo</button>
+    </nav>
+
+    <div data-mxp="matriz">
+      <form class="mx-quick" id="mxQuick">
+        <input id="mxQText" placeholder="Escribe una nueva tarea…" autocomplete="off" maxlength="200" aria-label="Nueva tarea">
+        <select id="mxQQuad" aria-label="Cuadrante"><option value="q1">Hacer (Q1)</option><option value="q2">Programar (Q2)</option><option value="q3">Delegar (Q3)</option><option value="q4">Eliminar (Q4)</option></select>
+        <button class="pri" type="submit" id="mxQBtn">Agregar</button>
+        <button type="button" id="mxImp" title="Cargar el archivo .json que descarga el botón Exportar del prototipo">📂 Importar del prototipo</button>
+        <input type="file" id="mxImpF" accept=".json,application/json" hidden>
+      </form>
+      <div class="mx-kpis" id="mxKpis"></div>
+      <div class="mx-prog" id="mxProg"></div>
+      <div class="mx-grid" id="mxGrid"></div>
+      <p class="note">💡 Arrastra una tarea a otro cuadrante para cambiar su prioridad, o ábrela con ✎ para editarla.</p>
+    </div>
+
+    <div data-mxp="calendario" hidden>
+      <div class="mx-cal-head">
+        <h3 id="mxCalT">—</h3>
+        <div class="filters" style="margin:0"><button type="button" id="mxCalPrev" aria-label="Mes anterior">‹</button><button type="button" id="mxCalHoy">Hoy</button><button type="button" id="mxCalNext" aria-label="Mes siguiente">›</button><button type="button" class="pri" id="mxCalAdd">＋ Agendar</button></div>
+      </div>
+      <div class="mx-cal" id="mxCal"></div>
+      <div id="mxDay"></div>
+    </div>
+
+    <div data-mxp="delegacion" hidden>
+      <div class="mx-kpis" id="mxDelK"></div>
+      <div class="filters">
+        <select id="mxDelF" aria-label="Filtrar delegación"></select>
+        <button type="button" class="pri" id="mxDelAdd">＋ Nueva delegación</button>
+      </div>
+      <ul class="mx-del" id="mxDel"></ul>
+    </div>
+
+    <div data-mxp="equipo" hidden>
+      <p class="sub" style="margin-bottom:12px">Avance de cada persona en su matriz. Haz clic en "Ver matriz" para revisarla o asignarle tareas.</p>
+      <div id="mxTeam"></div>
+    </div>
+  </section>
+</div></div></main>
+
+<dialog id="dA"><form id="fmA">
+  <h2 id="dAt">Nueva actividad</h2>
+  <div class="two">
+    <label>Tipo<span class="tiporow"><select id="aT" required></select><button type="button" id="aTGear" class="admin-only gearbtn" title="Agregar, editar o quitar tipos" aria-label="Gestionar tipos">⚙️</button></span></label>
+    <label>Contratista<select id="aC" required></select></label>
+  </div>
+  <label>Descripción<input id="aD" required maxlength="160" placeholder="Ej.: Revisión carpeta de arranque"></label>
+  <div class="two"><label>Fecha<input id="aF" type="date" required></label><label>Estado<select id="aE"></select></label></div>
+  <label id="aXl">Detalle<input id="aX" maxlength="120"><span class="tiporow" id="aXsRow" hidden><select id="aXs"></select><button type="button" id="aXGear" class="admin-only gearbtn" title="Agregar, editar o quitar documentos" aria-label="Gestionar documentos">⚙️</button></span></label>
+  <label>Notas y acuerdos<textarea id="aN" rows="3" maxlength="1000"></textarea></label>
+  <p class="err" id="aErr" role="alert"></p>
+  <div class="row"><button type="button" data-close>Cancelar</button><button class="pri" type="submit">Guardar</button></div>
+</form></dialog>
+
+<dialog id="dH"><form id="fmH">
+  <h2 id="dHt">Nuevo hallazgo</h2>
+  <div class="two">
+    <label>Contratista<select id="hC" required></select></label>
+    <label>Hallazgo<span class="tiporow"><select id="hT" required></select><button type="button" id="hTGear" class="admin-only gearbtn" title="Agregar, editar o quitar hallazgos de la lista" aria-label="Gestionar lista de hallazgos">⚙️</button></span></label>
+  </div>
+  <div class="two"><label>Fecha<input id="hF" type="date" required></label><label>Cantidad (veces que se encontró)<input id="hQ" type="number" min="1" step="1" value="1" required></label></div>
+  <label>Observación<textarea id="hO" rows="3" maxlength="1000" placeholder="Ej.: 4 registros de IRL sin firma del trabajador"></textarea></label>
+  <p class="err" id="hErr" role="alert"></p>
+  <div class="row"><button type="button" data-close>Cancelar</button><button class="pri" type="submit">Guardar</button></div>
+</form></dialog>
+
+<dialog id="dHT">
+  <div style="padding:22px">
+    <h2 style="margin:0 0 4px">Lista de hallazgos</h2>
+    <p class="sub" style="margin:0 0 14px">Agrega, edita o quita los hallazgos que aparecen en "Nuevo hallazgo". Quitar uno no borra los registros que ya lo usan.</p>
+    <div id="htList" class="tiplist"></div>
+    <form id="fmHT" style="margin-top:14px;padding:0">
+      <label>Nombre del hallazgo<input id="htN" required maxlength="100" placeholder="Ej.: Firmas faltantes en registros"></label>
+      <p class="err" id="htErr" role="alert" style="margin:0"></p>
+      <div class="row">
+        <button type="button" id="htCancel" hidden>Cancelar edición</button>
+        <button class="pri" type="submit" id="htSubmit">Agregar hallazgo</button>
+      </div>
+    </form>
+    <div class="row" style="margin-top:10px"><button type="button" data-close>Cerrar</button></div>
+  </div>
+</dialog>
+
+<dialog id="dTipos">
+  <div style="padding:22px">
+    <h2 style="margin:0 0 4px">Tipos de actividad</h2>
+    <p class="sub" style="margin:0 0 14px">Agrega, edita o quita los tipos que aparecen en "Nueva actividad".</p>
+    <div id="tipList" class="tiplist"></div>
+    <form id="fmTipo" class="two" style="margin-top:14px;padding:0">
+      <label>Nombre<input id="tpN" required maxlength="60" placeholder="Ej.: Auditoría en terreno"></label>
+      <label>Detalle (etiqueta del campo)<input id="tpD" maxlength="60" placeholder="Ej.: N.º de visitas"></label>
+      <p class="err" id="tpErr" role="alert" style="grid-column:1/-1;margin:0"></p>
+      <div class="row" style="grid-column:1/-1">
+        <button type="button" id="tpCancelEdit" hidden>Cancelar edición</button>
+        <button class="pri" type="submit" id="tpSubmit">Agregar tipo</button>
+      </div>
+    </form>
+    <div class="row" style="margin-top:10px"><button type="button" data-close>Cerrar</button></div>
+  </div>
+</dialog>
+
+<dialog id="dDocs">
+  <div style="padding:22px">
+    <h2 style="margin:0 0 4px">Documentos generados</h2>
+    <p class="sub" style="margin:0 0 14px">Agrega, edita o quita los documentos que aparecen en "Documento generado" al registrar una "Generación de documentos".</p>
+    <div id="dgList" class="tiplist"></div>
+    <form id="fmDoc" style="margin-top:14px;padding:0">
+      <label>Nombre del documento<input id="dgN" required maxlength="120" placeholder="Ej.: Plan de emergencia"></label>
+      <p class="err" id="dgErr" role="alert" style="margin:0"></p>
+      <div class="row">
+        <button type="button" id="dgCancelEdit" hidden>Cancelar edición</button>
+        <button class="pri" type="submit" id="dgSubmit">Agregar documento</button>
+      </div>
+    </form>
+    <div class="row" style="margin-top:10px"><button type="button" data-close>Cerrar</button></div>
+  </div>
+</dialog>
+
+<dialog id="dP" style="width:min(720px,94vw)"><div style="padding:22px">
+  <div class="row" style="justify-content:space-between;align-items:flex-start;margin:0">
+    <div>
+      <h2 id="pNombre" style="margin:0 0 4px"></h2>
+      <p class="sub">RUT <span id="pRut"></span> · Mandante <span id="pMandante"></span></p>
+      <p class="sub">Contacto: <span id="pContacto"></span> <span id="pCorreo"></span></p>
+      <p class="sub">Acreditación: <b id="pAcred"></b></p>
+    </div>
+    <button type="button" data-close>Cerrar</button>
+  </div>
+  <div class="kpis" style="margin:16px 0 10px"><div><b id="pOpen">0</b><span>abiertas</span></div><div><b id="pLate">0</b><span>vencidas</span></div><div><b id="pDone">0</b><span>completadas</span></div></div>
+  <div class="row admin-only" style="justify-content:flex-start;margin:0 0 14px">
+    <button class="pri" type="button" id="pNewA">Nueva actividad</button>
+    <button type="button" id="pEdit">Editar datos</button>
+  </div>
+  <div class="row" style="justify-content:flex-start;margin:0 0 14px">
+    <button type="button" id="pSeeAll">Ver todas en Actividades</button>
+  </div>
+  <h3 style="font:600 16px/1.3 Inter,sans-serif;margin:0 0 8px">Actividades realizadas</h3>
+  <div id="pList" style="max-height:48vh;overflow:auto"></div>
+</div></dialog>
+
+<dialog id="dC"><form id="fmC">
+  <h2 id="dCt">Nuevo contratista</h2>
+  <label>Razón social<input id="cN" required maxlength="120"></label>
+  <div class="two"><label>RUT<input id="cR" maxlength="14" placeholder="76.123.456-7"></label><label>Empresa mandante<input id="cM" maxlength="80"></label></div>
+  <div class="two"><label>Contacto<input id="cP" maxlength="80"></label><label>Correo<input id="cE" type="email" maxlength="120"></label></div>
+  <label>Estado de acreditación<select id="cA"><option>En proceso</option><option>Acreditado</option><option>Con observaciones</option><option>Bloqueado</option></select></label>
+  <p class="err" id="cErr" role="alert"></p>
+  <div class="row"><button type="button" data-close>Cancelar</button><button class="pri" type="submit">Guardar</button></div>
+</form></dialog>
+
+<dialog id="dDT" style="width:min(680px,94vw)"><form id="fmDT">
+  <h2 id="dDTt">Trabajador</h2>
+  <div class="two"><label>Nombre<input id="dDTnombre" required maxlength="120"></label><label>RUT<input id="dDTrut" required maxlength="14" placeholder="12.345.678-9"></label></div>
+  <div class="two"><label>Contratista<select id="dDTcontratista" required></select></label><label>Áreas<input id="dDTareas" maxlength="80"></label></div>
+  <div id="dDTgrid" class="docgrid"></div>
+  <div class="row"><button type="button" data-close>Cancelar</button><button class="pri" type="submit">Guardar</button></div>
+</form></dialog>
+
+<dialog id="dDE" style="width:min(680px,94vw)"><form id="fmDE">
+  <h2 id="dDEt">Documentación de empresa</h2>
+  <div id="dDEgrid" class="docgrid"></div>
+  <div class="row"><button type="button" data-close>Cancelar</button><button class="pri" type="submit">Guardar</button></div>
+</form></dialog>
+
+<dialog id="dM"><form id="fmM">
+  <h2 id="dMt">Tarea</h2>
+  <p class="note" id="dMinfo"></p>
+  <label>Tarea<input id="mT" required maxlength="200" placeholder="Describe la tarea…"></label>
+  <div class="two"><label>Cuadrante<select id="mQ"><option value="q1">Hacer (Q1) · urgente e importante</option><option value="q2">Programar (Q2) · importante, no urgente</option><option value="q3">Delegar (Q3) · urgente, no importante</option><option value="q4">Eliminar (Q4) · ni urgente ni importante</option></select></label><label>Fecha (para agendar)<input id="mF" type="date"></label></div>
+  <label id="mOwnL">Matriz de (responsable)<select id="mOwn"></select></label>
+  <div class="two"><label>Delegar a<select id="mDel"></select></label><label id="mDelNL">Nombre de la persona<input id="mDelN" maxlength="80" placeholder="Si no tiene cuenta en la app"></label></div>
+  <div class="two"><label>Estado<select id="mE"><option value="pendiente">Pendiente</option><option value="en_progreso">En progreso</option><option value="completada">Completada</option></select></label><span></span></div>
+  <label>Evidencia de lo realizado<textarea id="mEv" rows="3" maxlength="2000" placeholder="Qué se hizo, enlace al documento, correo enviado…"></textarea></label>
+  <p class="err" id="mErr" role="alert"></p>
+  <div class="row"><button type="button" class="mx-danger" id="mRm">Eliminar</button><span style="flex:1"></span><button type="button" data-close>Cancelar</button><button class="pri" type="submit">Guardar</button></div>
+</form></dialog>
+
+<div id="toast" role="status"><span id="toastT"></span></div>
+<script type="module" src="/js/sidenav.js"></script>
+<script type="module" src="/js/app.js"></script>
+<script type="module" src="/js/docs.js"></script>
+<script type="module" src="/js/reporte.js"></script>
+<script type="module" src="/js/indicadores.js"></script>
+<script type="module" src="/js/cumplimiento.js"></script>
+<script type="module" src="/js/matriz.js"></script>
+<script type="module" src="/js/hallazgos.js"></script>
+</body>
+</html>

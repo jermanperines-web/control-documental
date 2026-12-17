@@ -1,0 +1,24 @@
+Reglas de Firestore del proyecto "actividades-contratistas".
+
+El texto completo y vigente está en el archivo `firestore.rules` de esta misma
+carpeta. Para publicarlas hay dos caminos:
+
+1. Desde la terminal, en esta carpeta:
+     firebase deploy --only firestore:rules --project actividades-contratistas
+2. A mano: Firebase Console → Firestore Database → pestaña "Reglas", reemplaza
+   todo el contenido por el de `firestore.rules` y presiona "Publicar".
+
+Qué permiten:
+- Actividades, contratistas y seguimiento documental (gv_contratistas,
+  gv_actividades, gv_doc_trab, gv_doc_emp, gv_doc_historial, gv_tipos, gv_docgen,
+  gv_hallazgos, gv_hallazgo_tipos): cualquier cuenta
+  creada en Authentication → Users puede leer; solo jermanperines@gmail.com
+  (administrador) puede crear, editar o borrar.
+- Matriz de Eisenhower (gv_matriz, gv_matriz_usuarios):
+  · Administrador: ve y edita las tareas de todas las personas, y puede
+    asignar tareas en la matriz de cualquiera.
+  · Usuario: ve solo las tareas de su matriz y las que le delegaron; crea
+    tareas solo en su propia matriz; edita, mueve y borra las que él creó; en
+    las que le asignó el administrador (u otra persona le delegó) solo puede
+    actualizar el avance: estado, evidencia y marcar como hecha.
+  Todo esto se exige en el servidor, no solo ocultando botones en pantalla.
