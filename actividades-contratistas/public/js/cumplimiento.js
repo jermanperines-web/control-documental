@@ -7,11 +7,10 @@
 // del 14 dic): "cumple todo" = sin ningún documento rechazado ni faltante (un
 // documento vencido sí cuenta como cargado); "no cumple" = ningún documento cargado
 // (ni al día ni vencido); el resto es "cumple en parte". El % del donut es
-// cumple-todo / total (personas o empresas), no documentos vigentes / aplicables —
-// ese otro cálculo (cumpl()/semaforo() en reporte-engine.js) sigue siendo el que usa
-// el informe PDF y no se toca aquí. Por el mismo motivo, Tazki sí cuenta el documento
-// de soldadura en el total (a diferencia del informe PDF, que lo excluye a propósito
-// porque solo aplica a algunos oficios), así que aquí se usan todos los documentos.
+// cumple-todo / total (personas o empresas), no el % de documentos de cada uno —
+// ese otro cálculo (cumpl()/promedioPct() en reporte-engine.js, también con la regla de
+// Tazki) es el que usan el indicador "Cumplimiento trabajadores/empresa" y el informe PDF.
+// Aquí se usan todos los documentos, soldadura incluida, igual que en Tazki.
 //
 // No abre su propia suscripción a Firestore: reutiliza historial.js (C/DT/DE/
 // agregados), que ya es la fuente única de esta pestaña y de sus 7 gráficos, para

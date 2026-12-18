@@ -18,7 +18,7 @@ export const DOCS_TRAB = [
   ["irl", "Registro de IRL", "Registro de IRL"],
   ["riohs", "Entrega RIOHS", "Registro entrega  Reglamento Interno"],
   ["epp", "Entrega de EPP", "Registro entrega Elementos de protección"],
-  ["soldadura", "Certificación soldadura (si aplica, no cuenta en el %)", "Certificación de operador calificado"],
+  ["soldadura", "Certificación soldadura (si aplica)", "Certificación de operador calificado"],
   ["licencia", "Licencia de conducir (conductores)", "Licencia de conducir"],
   ["ex_altura", "Examen de altura física", "Exámen de altura"],
 ];
@@ -41,7 +41,8 @@ export const DOCS_EMP = [
   ["prog_prev", "Programa de prevención de riesgos", "Programa de prevención de riesgos"],
   ["prog_cap", "Programa anual de capacitación", "Programa anual de capacitación"],
 ];
-const EXCLUIR_PCT_TRAB = ["soldadura"];
+// Tazki cuenta todos los documentos del trabajador (soldadura incluida) en su %.
+const EXCLUIR_PCT_TRAB = [];
 const CAPACITACION_KEYS = ["cap_elec", "cap_def", "cap_ext", "cap_epp", "cap_opr", "curso_alt", "ex_altura"];
 const BASICO_KEYS = DOCS_TRAB.map((d) => d[0]).filter((k) => !EXCLUIR_PCT_TRAB.includes(k) && !CAPACITACION_KEYS.includes(k));
 const SHORT_LABEL = Object.fromEntries(
@@ -50,7 +51,7 @@ const SHORT_LABEL = Object.fromEntries(
     ["visa", "Visa de trabajo"], ["cap_elec", "Cap. riesgos eléctricos"], ["cap_def", "Cap. conducción defensiva"],
     ["cap_ext", "Cap. extintor portátil"], ["cap_epp", "Cap. uso de EPP"], ["cap_opr", "Cap. OPR"],
     ["curso_alt", "Curso de altura"], ["irl", "Registro de IRL"], ["riohs", "Entrega RIOHS"],
-    ["epp", "Entrega de EPP"], ["licencia", "Licencia de conducir"], ["ex_altura", "Examen de altura"],
+    ["epp", "Entrega de EPP"], ["soldadura", "Cert. soldadura"], ["licencia", "Licencia de conducir"], ["ex_altura", "Examen de altura"],
   ]
 );
 
@@ -60,15 +61,34 @@ export const COLORS = {
   rowG: [224, 245, 234], rowAmb: [255, 241, 220], rowRed: [252, 224, 224], zebra: [246, 248, 247],
 };
 
+// Misma regla que usa Tazki en su columna "Cumplimiento" (verificada fila por fila contra
+// las exportaciones de Tazki del 18 dic 2026, sin ninguna diferencia):
+//   % = (documentos al día + documentos vencidos) / documentos que aplican
+// - "No aplica" (o celda vacía) no entra en el total.
+// - Un documento VENCIDO cuenta como cumplido (Tazki lo considera cargado). Los vencidos
+//   se siguen mostrando aparte como hallazgo (contarHallazgos / missingDocs).
+// - Si todos los documentos son "No aplica", el % es 100 (igual que Tazki).
+// - Si no hay ningún estado cargado, el % es null ("Sin datos").
+// `vig` = cumplidos (al día + vencidos), `alDia` = solo al día, `apl` = aplicables.
+export const ESTADOS_CUMPLE = ["Documento al día", "Documento vencido"];
 export function cumpl(docsMap, keys) {
-  let vig = 0, apl = 0;
+  let vig = 0, apl = 0, alDia = 0, noAplica = 0;
   keys.forEach((k) => {
     const v = docsMap?.[k];
-    if (!v || v === "No aplica") return;
+    if (!v) return;
+    if (v === "No aplica") { noAplica++; return; }
     apl++;
-    if (v === "Documento al día") vig++;
+    if (ESTADOS_CUMPLE.includes(v)) vig++;
+    if (v === "Documento al día") alDia++;
   });
-  return { vig, apl, pct: apl ? Math.round((vig / apl) * 100) : null };
+  const pct = apl ? Math.round((vig / apl) * 100) : (noAplica ? 100 : null);
+  return { vig, apl, alDia, pct };
+}
+// Igual que Tazki, el % de un grupo (una empresa, o el total) es el PROMEDIO del % de
+// cada persona/empresa, no la suma de documentos de todos juntos.
+export function promedioPct(pcts) {
+  const xs = pcts.filter((p) => p != null);
+  return xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null;
 }
 export function semaforo(pct) {
   if (pct == null) return ["Sin datos", "axis"];
@@ -127,22 +147,26 @@ export function computeAgregados({ contratistas, docTrab, docEmp }) {
   const bandasEmp = Object.fromEntries(BANDAS.map((b) => [b, 0]));
   const bandasTrab = Object.fromEntries(BANDAS.map((b) => [b, 0]));
   let gEmpVig = 0, gEmpApl = 0, gTrabVig = 0, gTrabApl = 0, g100 = 0, gParcial = 0, g0 = 0;
+  const pctsEmp = [], pctsTrab = [];
   const empresas = {};
 
   cs.forEach((c) => {
     const re = cumpl(docEmp?.[c._id]?.docs, EMP_KEYS);
     const ws = trabPorEmpresa[c._id] || [];
     let trabVig = 0, trabApl = 0, trab100 = 0, trabParcial = 0, trab0 = 0;
+    const pctsTrabEmpresa = [];
     ws.forEach((w) => {
       const r = cumpl(w.docs, TRAB_KEYS);
       trabVig += r.vig; trabApl += r.apl;
+      pctsTrabEmpresa.push(r.pct); pctsTrab.push(r.pct);
       if (r.pct === 100) trab100++; else if (r.pct === 0) trab0++; else if (r.pct != null) trabParcial++;
       // bandasTrab bucketea cada TRABAJADOR individual por su propio %, no la empresa
       // (el título del gráfico dice "— N trabajadores", así que las barras deben sumar
       // el total de trabajadores, no el total de empresas).
       bandasTrab[BANDA_KEY[semaforo(r.pct)[0]]]++;
     });
-    const trabPct = trabApl ? Math.round((trabVig / trabApl) * 100) : null;
+    const trabPct = promedioPct(pctsTrabEmpresa);
+    pctsEmp.push(re.pct);
     gEmpVig += re.vig; gEmpApl += re.apl; gTrabVig += trabVig; gTrabApl += trabApl;
     g100 += trab100; gParcial += trabParcial; g0 += trab0;
     bandasEmp[BANDA_KEY[semaforo(re.pct)[0]]]++;
@@ -160,8 +184,8 @@ export function computeAgregados({ contratistas, docTrab, docEmp }) {
   return {
     fecha: new Date().toISOString().slice(0, 10),
     global: {
-      empVig: gEmpVig, empApl: gEmpApl, empPct: gEmpApl ? Math.round((gEmpVig / gEmpApl) * 100) : null,
-      trabVig: gTrabVig, trabApl: gTrabApl, trabPct: gTrabApl ? Math.round((gTrabVig / gTrabApl) * 100) : null,
+      empVig: gEmpVig, empApl: gEmpApl, empPct: promedioPct(pctsEmp),
+      trabVig: gTrabVig, trabApl: gTrabApl, trabPct: promedioPct(pctsTrab),
       nEmpresas: cs.length, nTrabajadores: trabajadores.length, trab100: g100, trabParcial: gParcial, trab0: g0,
     },
     bandas: { empresa: bandasEmp, trabajadores: bandasTrab },
@@ -178,7 +202,7 @@ export function cumplimientoPorTipoDocumento(docTrab) {
     trabajadores.forEach((w) => {
       const v = w.docs?.[k];
       if (!v || v === "No aplica") return;
-      apl++; if (v === "Documento al día") vig++;
+      apl++; if (ESTADOS_CUMPLE.includes(v)) vig++;
     });
     return { key: k, label: SHORT_LABEL[k] || def[1], vig, apl, pct: apl ? Math.round((vig / apl) * 100) : null };
   }).sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1));
@@ -302,15 +326,15 @@ export function buildReport({ jsPDFCtor, contratistas, docTrab, docEmp, fecha, c
   trabajadores.forEach((t) => { (trabPorEmpresa[t.contratista_id] ||= []).push(t); });
   const rollupRows = cs.map((c) => {
     const ws = trabPorEmpresa[c._id] || [];
-    let vig = 0, apl = 0;
-    ws.forEach((w) => { const r = cumpl(w.docs, trabKeysCount); vig += r.vig; apl += r.apl; });
-    return { c, vig, apl, pct: apl ? Math.round((vig / apl) * 100) : null, n: ws.length };
+    let vig = 0, apl = 0; const pcts = [];
+    ws.forEach((w) => { const r = cumpl(w.docs, trabKeysCount); vig += r.vig; apl += r.apl; pcts.push(r.pct); });
+    return { c, vig, apl, pct: promedioPct(pcts), n: ws.length };
   });
 
   const gEmp = empRows.reduce((a, r) => ({ vig: a.vig + r.vig, apl: a.apl + r.apl }), { vig: 0, apl: 0 });
   const gTrab = rollupRows.reduce((a, r) => ({ vig: a.vig + r.vig, apl: a.apl + r.apl }), { vig: 0, apl: 0 });
-  const pctEmpG = gEmp.apl ? Math.round((gEmp.vig / gEmp.apl) * 100) : null;
-  const pctTrabG = gTrab.apl ? Math.round((gTrab.vig / gTrab.apl) * 100) : null;
+  const pctEmpG = promedioPct(empRows.map((r) => r.pct));
+  const pctTrabG = promedioPct(trabajadores.filter((t) => cs.some((c) => c._id === t.contratista_id)).map((t) => cumpl(t.docs, trabKeysCount).pct));
 
   // ---- portada ----
   doc.setFillColor(...COLORS.blue);
@@ -337,13 +361,13 @@ export function buildReport({ jsPDFCtor, contratistas, docTrab, docEmp, fecha, c
     y += 8;
   });
   doc.setFontSize(8.5); doc.setTextColor(...COLORS.mute);
-  doc.text("Metodología: % = documentos vigentes / documentos aplicables, excluyendo \"No aplica\".", M, y + 4);
-  doc.text("La certificación de soldadura se registra pero no se contabiliza en el porcentaje (aplica solo a algunos oficios).", M, y + 9);
+  doc.text("Metodología (igual que Tazki): % = documentos al día o vencidos / documentos aplicables, excluyendo \"No aplica\".", M, y + 4);
+  doc.text("El % de cada empresa y el total son el promedio del % de cada trabajador o empresa. Los vencidos se informan aparte.", M, y + 9);
 
   // ---- resumen ejecutivo ----
   y = addPage(doc, "Resumen ejecutivo");
   y = parrafo(doc, y + 2,
-    `Este informe resume el estado de acreditación documental de las ${cs.length} empresas contratistas de Massiva y de sus ${trabajadores.length} trabajadores con ficha cargada, bajo la misma metodología de vigentes/aplicables usada mes a mes.`);
+    `Este informe resume el estado de acreditación documental de las ${cs.length} empresas contratistas de Massiva y de sus ${trabajadores.length} trabajadores con ficha cargada, bajo la misma metodología de cumplimiento que usa la plataforma Tazki.`);
 
   const bandas = ["Acreditado", "Aceptable", "Parcial", "Crítico", "Sin documentos", "Sin datos"];
   function distribucion(rows) {
@@ -392,7 +416,7 @@ export function buildReport({ jsPDFCtor, contratistas, docTrab, docEmp, fecha, c
   y = addPage(doc, "Ranking — Documentación de empresa");
   y = drawTable(doc, {
     y, title: "Cumplimiento documental de empresa (17 documentos), de menor a mayor",
-    head: ["Contratista", "Vigentes/Aplicables", "%", "Estado"],
+    head: ["Contratista", "Cumplidos/Aplicables", "%", "Estado"],
     rows: [...empRows].sort((a, b) => (a.pct ?? -1) - (b.pct ?? -1)).map((r) => {
       const [label] = semaforo(r.pct);
       return [r.c.nombre, r.apl ? `${r.vig}/${r.apl}` : "s/d", pct1(r.pct), label];
@@ -406,7 +430,7 @@ export function buildReport({ jsPDFCtor, contratistas, docTrab, docEmp, fecha, c
   const rollupSorted = [...rollupRows].sort((a, b) => (a.pct ?? -1) - (b.pct ?? -1));
   y = drawTable(doc, {
     y, title: "Cumplimiento documental por trabajador, agregado por empresa, de menor a mayor",
-    head: ["Contratista", "Trabajadores", "Vigentes/Aplicables", "%", "Estado"],
+    head: ["Contratista", "Trabajadores", "Cumplidos/Aplicables", "%", "Estado"],
     rows: rollupSorted.map((r) => [r.c.nombre, r.n, r.apl ? `${r.vig}/${r.apl}` : "s/d", pct1(r.pct), semaforo(r.pct)[0]]),
     rowFills: rollupSorted.map((r) => rowTint(r.pct)),
     colWidths: [70, 26, 36, 20, 30],
@@ -447,13 +471,13 @@ export function buildReport({ jsPDFCtor, contratistas, docTrab, docEmp, fecha, c
     const pctBasico = basicoAgg.apl ? Math.round((basicoAgg.vig / basicoAgg.apl) * 100) : null;
     const pctCap = capAgg.apl ? Math.round((capAgg.vig / capAgg.apl) * 100) : null;
     const vigT = ws.reduce((a, r) => a + r.vig, 0), aplT = ws.reduce((a, r) => a + r.apl, 0);
-    const pctT = aplT ? Math.round((vigT / aplT) * 100) : null;
+    const pctT = promedioPct(ws.map((r) => r.pct));
     const emp = empRows.find((r) => r.c._id === c._id);
 
     y = addPage(doc, `4.${idx} ${c.nombre}`);
     doc.setFont(undefined, "bold"); doc.setFontSize(13); doc.text(`4.${idx}  ${c.nombre}`, M, y); y += 7;
     doc.setFont(undefined, "normal"); doc.setFontSize(9.5);
-    doc.text(`Trabajadores: ${ws.length}    |    Documentos vigentes: ${vigT} de ${aplT}    |    Cumplimiento: ${pct1(pctT)}`, M, y);
+    doc.text(`Trabajadores: ${ws.length}    |    Documentos al día o vencidos: ${vigT} de ${aplT}    |    Cumplimiento: ${pct1(pctT)}`, M, y);
     y += 3;
     if (emp) { y += 4; doc.setFontSize(8.5); doc.setTextColor(...COLORS.mute); doc.text(`Documentación de empresa (nivel organizacional): ${emp.apl ? `${emp.vig}/${emp.apl}` : "s/d"} (${pct1(emp.pct)}) — ${semaforo(emp.pct)[0]}`, M, y); doc.setTextColor(...COLORS.ink); }
     y += 6;
@@ -487,7 +511,7 @@ export function buildReport({ jsPDFCtor, contratistas, docTrab, docEmp, fecha, c
     const topBrechas = Object.entries(brechaCount).sort((a, b) => b[1] - a[1]).slice(0, 3);
     const brecha = aplT - vigT;
 
-    y = parrafo(doc, y, `La empresa presenta un cumplimiento documental de ${pct1(pctT)}, con ${vigT} documentos vigentes sobre ${aplT} aplicables y una brecha de ${brecha} documento${brecha === 1 ? "" : "s"} en una dotación de ${ws.length} trabajador${ws.length === 1 ? "" : "es"}.`);
+    y = parrafo(doc, y, `La empresa presenta un cumplimiento documental de ${pct1(pctT)}, con ${vigT} documentos al día o vencidos sobre ${aplT} aplicables y una brecha de ${brecha} documento${brecha === 1 ? "" : "s"} en una dotación de ${ws.length} trabajador${ws.length === 1 ? "" : "es"}.`);
     let notaDim;
     if (pctBasico != null && pctCap != null) {
       if (pctBasico - pctCap > 20) notaDim = `En documentación habilitante básica alcanza ${pct1(pctBasico)}, mientras que en capacitaciones obligatorias registra ${pct1(pctCap)}: la base contractual/de ingreso está resguardada, pero la formación preventiva se encuentra rezagada.`;
