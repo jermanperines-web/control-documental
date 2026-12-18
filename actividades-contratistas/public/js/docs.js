@@ -4,6 +4,7 @@
 // gv_doc_emp, con reglas de Firestore agregadas a mano en Firebase Console (ver PR).
 import { auth, db, onAuthStateChanged, collection, onSnapshot, fbSave } from "/js/firebase-init.js";
 import * as XLSX from "https://cdn.sheetjs.com/xlsx-latest/package/xlsx.mjs";
+import { cumpl as cumplEngine, promedioPct } from "./reporte-engine.js";
 
 const COL_C = "gv_contratistas";
 const COL_DT = "gv_doc_trab";
@@ -39,11 +40,11 @@ const DOCS_TRAB = [
   ["irl", "Registro de IRL", "Registro de IRL"],
   ["riohs", "Entrega RIOHS", "Registro entrega  Reglamento Interno"],
   ["epp", "Entrega de EPP", "Registro entrega Elementos de protección"],
-  ["soldadura", "Certificación soldadura (si aplica, no cuenta en el %)", "Certificación de operador calificado"],
+  ["soldadura", "Certificación soldadura (si aplica)", "Certificación de operador calificado"],
   ["licencia", "Licencia de conducir (conductores)", "Licencia de conducir"],
   ["ex_altura", "Examen de altura física", "Exámen de altura"],
 ];
-const DOCS_TRAB_EXCLUIR_PCT = ["soldadura"];
+const DOCS_TRAB_EXCLUIR_PCT = []; // igual que Tazki: soldadura sí cuenta
 
 const DOCS_EMP = [
   ["organigrama", "Organigrama", "Organigrama"],
@@ -76,16 +77,10 @@ function flash(msg) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.style.display = "none"), 6000);
 }
 
+// Misma regla que Tazki (ver cumpl() en reporte-engine.js): al día + vencidos sobre
+// aplicables; todo "No aplica" = 100%.
 function cumpl(docsMap, defs, excluir = []) {
-  const keys = defs.map((d) => d[0]).filter((k) => !excluir.includes(k));
-  let vig = 0, apl = 0;
-  keys.forEach((k) => {
-    const v = docsMap?.[k];
-    if (!v || v === "No aplica") return;
-    apl++;
-    if (v === "Documento al día") vig++;
-  });
-  return { vig, apl, pct: apl ? Math.round((vig / apl) * 100) : null };
+  return cumplEngine(docsMap, defs.map((d) => d[0]).filter((k) => !excluir.includes(k)));
 }
 function semaforo(pct) {
   if (pct == null) return ["Sin datos", "var(--axis)"];
@@ -152,14 +147,14 @@ function renderDT() {
   }
   const porC = {};
   workers.forEach((w) => {
-    const { vig, apl } = cumpl(w.docs, DOCS_TRAB, DOCS_TRAB_EXCLUIR_PCT);
+    const { vig, apl, pct } = cumpl(w.docs, DOCS_TRAB, DOCS_TRAB_EXCLUIR_PCT);
     const k = w.contratista_id || "_sin";
-    porC[k] = porC[k] || { vig: 0, apl: 0, n: 0 };
-    porC[k].vig += vig; porC[k].apl += apl; porC[k].n++;
+    porC[k] = porC[k] || { vig: 0, apl: 0, n: 0, pcts: [] };
+    porC[k].vig += vig; porC[k].apl += apl; porC[k].n++; porC[k].pcts.push(pct);
   });
   const resumen = Object.entries(porC).map(([id, v]) => {
     const nombre = id === "_sin" ? "Sin contratista asignado" : (C[id]?.nombre || "Contratista eliminado");
-    const pct = v.apl ? Math.round((v.vig / v.apl) * 100) : null;
+    const pct = promedioPct(v.pcts);
     return { nombre, ...v, pct };
   }).sort((a, b) => (a.pct ?? -1) - (b.pct ?? -1));
   boxResumen.innerHTML = `<table class="stack"><thead><tr><th>Contratista</th><th>Trab.</th><th>Cumplimiento documental (agregado)</th></tr></thead><tbody>${resumen

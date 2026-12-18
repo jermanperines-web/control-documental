@@ -90,14 +90,14 @@ export function cfgVolumenTrabajadores(agregados, { onClick } = {}) {
     data: {
       labels: rows.map((r) => r.nombre),
       datasets: [
-        { label: "Vigentes", data: rows.map((r) => r.vig), backgroundColor: COLOR.blue },
+        { label: "Al día o vencidos", data: rows.map((r) => r.vig), backgroundColor: COLOR.blue },
         { label: "Faltantes", data: rows.map((r) => r.falt), backgroundColor: COLOR.amb },
       ],
     },
     options: {
       indexAxis: "y",
       scales: { x: { stacked: true, title: { display: true, text: "N° de documentos" } }, y: { stacked: true } },
-      plugins: { title: titulo("Documentos vigentes y faltantes por empresa (trabajadores)"), legend: { display: true } },
+      plugins: { title: titulo("Documentos cumplidos y faltantes por empresa (trabajadores)"), legend: { display: true } },
       onClick: onClick ? (evt, els) => { if (els.length) onClick(rows[els[0].index].id); } : undefined,
     },
     meta: { rows },
@@ -143,10 +143,11 @@ export function cfgDotacionTop15(agregados) {
 export function cfgBrechaGlobal(agregados) {
   const { trabVig, trabApl } = agregados.global;
   const falt = Math.max(0, trabApl - trabVig);
-  const pct = trabApl ? Math.round((trabVig / trabApl) * 1000) / 10 : 0;
+  // Mismo % que el indicador "Cumplimiento trabajadores" (promedio por trabajador, como Tazki).
+  const pct = agregados.global.trabPct ?? 0;
   return {
     type: "bar",
-    data: { labels: [""], datasets: [{ label: "Vigentes", data: [trabVig], backgroundColor: COLOR.blue }, { label: "Faltantes", data: [falt], backgroundColor: COLOR.amb }] },
+    data: { labels: [""], datasets: [{ label: "Al día o vencidos", data: [trabVig], backgroundColor: COLOR.blue }, { label: "Faltantes", data: [falt], backgroundColor: COLOR.amb }] },
     options: {
       indexAxis: "y",
       scales: { x: { stacked: true, title: { display: true, text: "N° de documentos" } }, y: { stacked: true } },
@@ -172,7 +173,7 @@ export function cfgCumplimientoTipo(docTrab) {
   return {
     type: "bar",
     data: { labels: rows.map((r) => r.label), datasets: [{ data: rows.map((r) => r.pct ?? 0), backgroundColor: rows.map((r) => colorBanda(r.pct)) }] },
-    options: { indexAxis: "y", scales: { x: { min: 0, max: 100, title: { display: true, text: "% vigencia sobre casos aplicables" } } }, plugins: { title: titulo("Cumplimiento por tipo de documento (todas las contratistas)"), legend: { display: false } } },
+    options: { indexAxis: "y", scales: { x: { min: 0, max: 100, title: { display: true, text: "% al día o vencido sobre casos aplicables" } } }, plugins: { title: titulo("Cumplimiento por tipo de documento (todas las contratistas)"), legend: { display: false } } },
     meta: { rows },
   };
 }
