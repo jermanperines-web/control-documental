@@ -602,6 +602,23 @@ else if (location.hash === "#indicadores") tab("i");
 else if (location.hash === "#matriz") tab("m");
 else if (location.hash === "#hallazgos") tab("h");
 
+// Contratistas que deben figurar siempre en la lista (p. ej. Tazki, para registrar
+// reuniones y capacitaciones con la plataforma). Se agregan una sola vez por
+// navegador si no existe ya un contratista con ese nombre; si el admin lo borra
+// después, no se vuelve a crear en ese navegador.
+const CONTRATISTAS_SEED = [
+  ["tazki", { nombre: "Tazki", rut: "", mandante: "", contacto: "", correo: "", acreditacion: "Acreditado" }],
+];
+async function seedContratistas() {
+  for (const [id, data] of CONTRATISTAS_SEED) {
+    const flag = "gv_seed_c_" + id;
+    try { if (localStorage.getItem(flag)) continue; } catch (e) {}
+    const existe = C[id] || Object.values(C).some((c) => (c.nombre || "").trim().toLowerCase() === data.nombre.toLowerCase());
+    if (!existe) { try { await fbSave(COL_C, id, data); } catch (e) { continue; } }
+    try { localStorage.setItem(flag, "1"); } catch (e) {}
+  }
+}
+
 onAuthStateChanged(auth, async (user) => {
   if (!user) { location.href = "/login.html"; return; }
   isAdmin = user.email === ADMIN_EMAIL;
@@ -617,7 +634,10 @@ onAuthStateChanged(auth, async (user) => {
   const ready = () => { if (gotC && gotA) $("sync").textContent = "☁️ Guardado en la nube"; };
   unsubC = onSnapshot(
     collection(db, COL_C),
-    (snap) => { C = {}; snap.docs.forEach((d) => (C[d.id] = d.data())); gotC = true; renderAll(); ready(); },
+    (snap) => {
+      C = {}; snap.docs.forEach((d) => (C[d.id] = d.data())); gotC = true; renderAll(); ready();
+      if (isAdmin) seedContratistas();
+    },
     () => flash("No se pudo conectar con la base de datos.")
   );
   unsubA = onSnapshot(
