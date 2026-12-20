@@ -38,11 +38,17 @@ function pintarBalance() {
   const el = $("iBalance");
   if (!el || !H.agregados) return;
   const { semana, mes } = H.balance();
-  const dSemanaTrab = semana ? H.delta(H.agregados.global.trabPct, semana.global.trabPct) : null;
-  const dMesTrab = mes ? H.delta(H.agregados.global.trabPct, mes.global.trabPct) : null;
+  // Indicador "todo o nada": % de trabajadores / empresas que cumplen con todos sus
+  // documentos (mismo número que los donuts de arriba y que el reporte en Power BI).
+  // Las fotos guardadas antes de este cambio no traen trabTodoPct: el balance queda
+  // "sin datos aún" hasta que haya una foto comparable, en vez de mezclar dos fórmulas.
+  const g = H.agregados.global;
+  const dSemanaTrab = semana ? H.delta(g.trabTodoPct, semana.global?.trabTodoPct) : null;
+  const dMesTrab = mes ? H.delta(g.trabTodoPct, mes.global?.trabTodoPct) : null;
+  const pctTxt = (p) => (p == null ? "s/d" : `${p}%`);
   el.innerHTML = `
-    <div class="card"><b>${H.agregados.global.trabPct ?? "s/d"}%</b><span>Cumplimiento trabajadores</span></div>
-    <div class="card"><b>${H.agregados.global.empPct ?? "s/d"}%</b><span>Cumplimiento empresa</span></div>
+    <div class="card"><b>${pctTxt(g.trabTodoPct)}</b><span>Cumplimiento trabajadores <small>(${g.trabTodo} de ${g.trabTodoN} cumplen todo)</small></span></div>
+    <div class="card"><b>${pctTxt(g.empTodoPct)}</b><span>Cumplimiento empresa <small>(${g.empTodo} de ${g.empTodoN} cumplen todo)</small></span></div>
     <div class="card"><div class="balrow"><b>vs. semana pasada</b>${fmtDelta(dSemanaTrab)}</div><span>${semana ? "comparado con el " + semana.fecha : "aún no hay una foto de hace ~7 días"}</span></div>
     <div class="card"><div class="balrow"><b>vs. mes pasado</b>${fmtDelta(dMesTrab)}</div><span>${mes ? "comparado con el " + mes.fecha : "aún no hay una foto de hace ~30 días"}</span></div>`;
 }

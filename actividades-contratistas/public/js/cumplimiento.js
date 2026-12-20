@@ -7,46 +7,22 @@
 // del 14 dic): "cumple todo" = sin ningún documento rechazado ni faltante (un
 // documento vencido sí cuenta como cargado); "no cumple" = ningún documento cargado
 // (ni al día ni vencido); el resto es "cumple en parte". El % del donut es
-// cumple-todo / total (personas o empresas), no el % de documentos de cada uno —
-// ese otro cálculo (cumpl()/promedioPct() en reporte-engine.js, también con la regla de
-// Tazki) es el que usan el indicador "Cumplimiento trabajadores/empresa" y el informe PDF.
-// Aquí se usan todos los documentos, soldadura incluida, igual que en Tazki.
+// cumple-todo / total (personas o empresas), no el % de documentos de cada uno.
+// El cálculo vive en reporte-engine.js (contarCumplimiento) y es el mismo que usan las
+// tarjetas "Cumplimiento trabajadores/empresa" (agregados.global.trabTodoPct/empTodoPct),
+// así ambos muestran siempre el mismo número. Se usan todos los documentos, soldadura
+// incluida, igual que en Tazki.
 //
 // No abre su propia suscripción a Firestore: reutiliza historial.js (C/DT/DE/
 // agregados), que ya es la fuente única de esta pestaña y de sus 7 gráficos, para
 // no duplicar datos. Solo se usa H.agregados como señal de "ya cargaron las 3
 // colecciones"; el cálculo en sí se hace aquí directamente desde H.DT/H.DE.
 import * as H from "./historial.js";
-import { DOCS_TRAB, EMP_KEYS, semaforo } from "./reporte-engine.js";
-
-const TRAB_KEYS_TODOS = DOCS_TRAB.map((d) => d[0]); // incluye soldadura
+import { EMP_KEYS, TRAB_KEYS_TODOS, semaforo, statusTally, contarCumplimiento } from "./reporte-engine.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-
-// Cuenta, documento por documento (solo los que aplican), en qué estado está cada uno.
-function statusTally(docsMap, keys) {
-  const t = { vig: 0, venc: 0, rech: 0, falta: 0 };
-  keys.forEach((k) => {
-    const v = docsMap?.[k];
-    if (!v || v === "No aplica") return;
-    if (v === "Documento al día") t.vig++;
-    else if (v === "Documento vencido") t.venc++;
-    else if (v === "Documento rechazado") t.rech++;
-    else if (v === "Falta el documento") t.falta++;
-  });
-  return t;
-}
-
-// "todo" | "parte" | "nada", con el mismo criterio que la columna "Cumplimiento del
-// certificado" de Tazki.
-function clasificar(docsMap, keys) {
-  const { vig, venc, rech, falta } = statusTally(docsMap, keys);
-  if (rech === 0 && falta === 0) return "todo";
-  if (vig + venc === 0) return "nada";
-  return "parte";
-}
 
 function tallyDocs(map, keys) {
   const t = { "Documento al día": 0, "Documento vencido": 0, "Documento rechazado": 0, "Falta el documento": 0 };
@@ -58,20 +34,10 @@ function tallyDocs(map, keys) {
   return t;
 }
 
-function contarCumplimiento(map, keys) {
-  const regs = Object.values(map || {});
-  let todo = 0, parte = 0, nada = 0;
-  regs.forEach((rec) => {
-    const c = clasificar(rec?.docs, keys);
-    if (c === "todo") todo++; else if (c === "nada") nada++; else parte++;
-  });
-  return { todo, parte, nada, total: regs.length };
-}
-
 function pintarDonut(prefix, counts, unidad) {
   const donut = $(`${prefix}Donut`);
   if (!donut) return;
-  const pct = counts.total ? Math.round((counts.todo / counts.total) * 100) : null;
+  const pct = counts.pct;
   const [texto, colorKey] = semaforo(pct);
   const color = `var(--${colorKey})`;
   donut.style.setProperty("--p", pct ?? 0);
