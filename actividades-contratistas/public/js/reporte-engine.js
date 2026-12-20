@@ -118,6 +118,43 @@ function missingDocs(docsMap) {
 }
 function pct1(n) { return n == null ? "s/d" : `${n.toFixed(1).replace(".", ",")}%`; }
 
+// ---------- cumplimiento "todo o nada" (por persona / por empresa) ----------
+// Mismo criterio que la columna "Cumplimiento del certificado" de Tazki y que el donut
+// "Cumplimiento documental" de Indicadores: "todo" = ningún documento rechazado ni
+// faltante (un vencido sí cuenta como cargado); "nada" = ningún documento cargado (ni al
+// día ni vencido); el resto es "parte". El % es cumple-todo / total de personas (o
+// empresas). Es el indicador que se reporta (Power BI): se usan todos los registros y
+// todos los documentos, soldadura incluida, igual que en Tazki.
+export const TRAB_KEYS_TODOS = DOCS_TRAB.map((d) => d[0]); // incluye soldadura
+export function statusTally(docsMap, keys) {
+  const t = { vig: 0, venc: 0, rech: 0, falta: 0 };
+  keys.forEach((k) => {
+    const v = docsMap?.[k];
+    if (!v || v === "No aplica") return;
+    if (v === "Documento al día") t.vig++;
+    else if (v === "Documento vencido") t.venc++;
+    else if (v === "Documento rechazado") t.rech++;
+    else if (v === "Falta el documento") t.falta++;
+  });
+  return t;
+}
+export function clasificarCumplimiento(docsMap, keys) {
+  const { vig, venc, rech, falta } = statusTally(docsMap, keys);
+  if (rech === 0 && falta === 0) return "todo";
+  if (vig + venc === 0) return "nada";
+  return "parte";
+}
+export function contarCumplimiento(map, keys) {
+  const regs = Object.values(map || {});
+  let todo = 0, parte = 0, nada = 0;
+  regs.forEach((rec) => {
+    const c = clasificarCumplimiento(rec?.docs, keys);
+    if (c === "todo") todo++; else if (c === "nada") nada++; else parte++;
+  });
+  const pct = regs.length ? Math.round((todo / regs.length) * 100) : null;
+  return { todo, parte, nada, total: regs.length, pct };
+}
+
 // ---------- agregados compartidos (histórico, Indicadores, gráficos en las tablas) ----------
 // [clave en el agregado, estado del documento en Doc. Trabajadores / Doc. Empresa, etiqueta]
 export const HALLAZGOS = [
@@ -181,9 +218,16 @@ export function computeAgregados({ contratistas, docTrab, docEmp }) {
     };
   });
 
+  // Indicador principal "Cumplimiento trabajadores / empresa" (todo o nada): mismo número
+  // que los donuts de Indicadores.
+  const todoTrab = contarCumplimiento(docTrab, TRAB_KEYS_TODOS);
+  const todoEmp = contarCumplimiento(docEmp, EMP_KEYS);
+
   return {
     fecha: new Date().toISOString().slice(0, 10),
     global: {
+      trabTodo: todoTrab.todo, trabTodoN: todoTrab.total, trabTodoPct: todoTrab.pct,
+      empTodo: todoEmp.todo, empTodoN: todoEmp.total, empTodoPct: todoEmp.pct,
       empVig: gEmpVig, empApl: gEmpApl, empPct: promedioPct(pctsEmp),
       trabVig: gTrabVig, trabApl: gTrabApl, trabPct: promedioPct(pctsTrab),
       nEmpresas: cs.length, nTrabajadores: trabajadores.length, trab100: g100, trabParcial: gParcial, trab0: g0,
