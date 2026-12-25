@@ -72,7 +72,7 @@ export function lineChart(points, { color = "var(--gd)", unit = "" } = {}) {
   const dots = points
     .map((p, i) => `<g class="pt" tabindex="0" data-tip="${esc(`${p.label}: ${p.value}${unit}`)}">
   <rect x="${x(i) - 22}" y="${T - 10}" width="44" height="${H - T - B + 10}" fill="transparent"></rect>
-  <circle cx="${x(i)}" cy="${y(p.value)}" r="5" fill="${color}" stroke="var(--mist)" stroke-width="2"></circle>
+  <circle cx="${x(i)}" cy="${y(p.value)}" r="5" fill="${color}" stroke="var(--card)" stroke-width="2"></circle>
   <text x="${x(i)}" y="${y(p.value) - 11}" text-anchor="middle" class="pv">${p.value}</text>
   <text x="${x(i)}" y="${H - 8}" text-anchor="middle" class="tick">${esc(p.label)}</text>
 </g>`)

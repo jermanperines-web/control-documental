@@ -20,6 +20,15 @@ export function mount(canvas, config) {
   if (!ChartCtor) throw new Error("Llama ensureChartJs() antes de mount().");
   const existing = ChartCtor.getChart(canvas);
   if (existing) existing.destroy();
+  // Texto con el color y la letra de la página (también en modo oscuro). Solo en pantalla:
+  // el informe PDF usa renderToImage() y mantiene su propio aspecto.
+  const color = getComputedStyle(document.body).color;
+  const o = (config.options = { font: { family: "Nunito, system-ui, sans-serif" }, ...config.options });
+  o.scales = { x: {}, y: {}, ...o.scales };
+  Object.values(o.scales).forEach((x) => { x.ticks = { color, ...x.ticks }; if (x.title) x.title = { color, ...x.title }; });
+  const pl = o.plugins || {};
+  if (pl.title) pl.title = { color, ...pl.title };
+  o.plugins = { ...pl, legend: { ...pl.legend, labels: { color, ...pl.legend?.labels } } };
   return new ChartCtor(canvas, config);
 }
 

@@ -286,7 +286,7 @@ function renderDs44() {
   if (!rows.length) {
     const otros = Object.values(H).filter((h) => h.fecha >= desde && abiertos(h) > 0 && !DS44_IDS.has(h.tipo)).length;
     box.innerHTML = `<p class="empty">${soloManual
-      ? `No tienes hallazgos abiertos del DS 44 en los últimos 12 meses.${otros ? ` Tienes ${otros} abiertos de otros criterios, que no cuentan aquí: míralos en el ranking y en la matriz.` : ""} Para que una empresa aparezca, usa "+ Nuevo hallazgo" y elige un criterio marcado (DS 44): ${DS44.map((c) => c.codigo).join(", ")}.` : "Aún no hay datos. Importa los Excel en Doc. Trabajadores / Doc. Empresa o registra hallazgos."}</p>`;
+      ? `No tienes hallazgos abiertos del DS 44 en los últimos 12 meses.${otros ? ` Tienes ${otros} abiertos de otros criterios, que no cuentan aquí: míralos en el ranking y en la matriz.` : ""} Para que una empresa aparezca, usa "+ Nuevo hallazgo" y elige un criterio marcado (DS 44): ${DS44.map((c) => c.codigo).join(", ")}.` : "Aún no hay datos. Importa los Excel en Documentos o registra hallazgos."}</p>`;
     return;
   }
   const sinDatos = todas.length - rows.length;
@@ -334,7 +334,7 @@ function renderAbiertos() {
       return `<div class="srow wide hzrank" tabindex="0" data-tip="${esc(tip)}">
 <span class="sl">${i + 1}. ${esc(r.nombre)}<br><small>${r.ab} abierto${r.ab !== 1 ? "s" : ""} · ${r.ce} cerrado${r.ce !== 1 ? "s" : ""}${r.ce ? ` · ${prom(r)}` : ""}</small></span><span class="strack seg">${r.ab ? `<i style="width:${(r.ab / max) * 100}%;background:var(--red)"></i>` : ""}${r.ce ? `<i style="width:${(r.ce / max) * 100}%;background:var(--g)"></i>` : ""}</span><span class="sv">${pct(r)}%</span></div>`;
     }).join("")
-    + `<div class="hz-foot"><p class="empty">Hallazgos registrados por ti en ${esc(y)}. El % es lo corregido por cada empresa; los días van desde el registro hasta la corrección. Las correcciones se anotan en Gestión → Hallazgos, con el botón "Cerrar".</p>
+    + `<div class="hz-foot"><p class="empty">Hallazgos registrados por ti en ${esc(y)}. El % es lo corregido por cada empresa; los días van desde el registro hasta la corrección. Las correcciones se anotan en Hallazgos, con el botón "Cerrar".</p>
   ${rows.length > TOP ? `<button type="button" data-abmore>${verTodasAb ? `Ver solo las ${TOP} primeras` : `Ver las ${rows.length} empresas`}</button>` : ""}</div>`;
 }
 
@@ -380,7 +380,7 @@ function renderMatriz() {
   const all = Object.values(H).filter((h) => h.fecha);
   const cierres = cierresAuto();
   const tv = selT.value;
-  selT.innerHTML = `<option value="">Todos los hallazgos</option><optgroup label="Automáticos (Doc. Trabajadores / Empresa)">${AUTO.map(([k, , l]) => `<option value="a:${k}">${esc(l)}</option>`).join("")}</optgroup>`
+  selT.innerHTML = `<option value="">Todos los hallazgos</option><optgroup label="Automáticos (Documentos)">${AUTO.map(([k, , l]) => `<option value="a:${k}">${esc(l)}</option>`).join("")}</optgroup>`
     + opcionesEstandar("m:") + `<optgroup label="Tu lista">${opciones(tipos(), "m:")}</optgroup>`;
   selT.value = [...selT.options].some((o) => o.value === tv) ? tv : "";
   const ft = selT.value, fKind = ft.slice(0, 1), fId = ft.slice(2);
@@ -430,7 +430,7 @@ function renderMatriz() {
   }).filter((e) => e.filas.length).sort((a, b) => b.actual - a.actual || a.nombre.localeCompare(b.nombre));
 
   if (!empresas.length) {
-    box.innerHTML = `<p class="empty">No hay hallazgos en ${esc(y)}${ft ? " para ese tipo" : ""}. Los automáticos aparecen al importar los Excel en Doc. Trabajadores / Doc. Empresa; los demás se registran en Gestión → Hallazgos.</p>`;
+    box.innerHTML = `<p class="empty">No hay hallazgos en ${esc(y)}${ft ? " para ese tipo" : ""}. Los automáticos aparecen al importar los Excel en Documentos; los demás se registran en Hallazgos.</p>`;
     return;
   }
   const vis = verTodas ? empresas : empresas.slice(0, TOP);
@@ -438,10 +438,10 @@ function renderMatriz() {
   box.innerHTML = `<div class="hz-wrap"><table class="hz-tbl">
 <thead><tr><th class="hz-name">Empresa / Hallazgo</th>${MES.map((m) => `<th>${m}</th>`).join("")}<th>Tendencia</th></tr></thead>
 <tbody>${vis.map((e) => `<tr class="hz-emp"><td class="hz-name" colspan="14">${esc(e.nombre)} <small>${e.actual} este mes</small></td></tr>
-${e.filas.map((r) => `<tr><td class="hz-name hz-sub">${esc(r.label)}${r.auto ? ` <span class="hz-tag" title="Calculado desde Doc. Trabajadores / Doc. Empresa">auto</span>` : ""}</td>${r.vals.map((v, i) => heat(v, max, `${e.nombre} · ${r.label} · ${MES[i]} ${y}`, r.auto && i <= lastM)).join("")}<td>${spark(r.trend, r.label)}</td></tr>`).join("")}`).join("")}
+${e.filas.map((r) => `<tr><td class="hz-name hz-sub">${esc(r.label)}${r.auto ? ` <span class="hz-tag" title="Calculado desde Documentos">auto</span>` : ""}</td>${r.vals.map((v, i) => heat(v, max, `${e.nombre} · ${r.label} · ${MES[i]} ${y}`, r.auto && i <= lastM)).join("")}<td>${spark(r.trend, r.label)}</td></tr>`).join("")}`).join("")}
 </tbody></table></div>
 <div class="hz-foot">
-  <p class="empty">Filas <span class="hz-tag">auto</span>: documentos vencidos, rechazados o faltantes (de la empresa y sus trabajadores) al cierre de cada mes, según Doc. Trabajadores / Doc. Empresa; "—" = sin datos guardados ese mes. Demás filas: cantidad registrada a mano en Gestión → Hallazgos. Más rojo = más hallazgos. Tendencia: rojo ▲ = empeora, verde ▼ = mejora.</p>
+  <p class="empty">Filas <span class="hz-tag">auto</span>: documentos vencidos, rechazados o faltantes (de la empresa y sus trabajadores) al cierre de cada mes, según Documentos; "—" = sin datos guardados ese mes. Demás filas: cantidad registrada a mano en Hallazgos. Más rojo = más hallazgos. Tendencia: rojo ▲ = empeora, verde ▼ = mejora.</p>
   ${empresas.length > TOP ? `<button type="button" data-hzmore>${verTodas ? `Ver solo las ${TOP} con más hallazgos` : `Ver las ${empresas.length} empresas`}</button>` : ""}
 </div>`;
 }

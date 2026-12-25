@@ -1,15 +1,18 @@
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0f0d);--ink:light-dark(#0b0b10,#eef3f0);--mute:light-dark(#5b6360,#9aa7a1);--line:light-dark(#e3e8e5,#22302a);--mist:light-dark(#eafaf2,#0f2219);--g:#00a862;--gd:light-dark(#008a50,#38d08f);--band:light-dark(#00a862,#07130d);--bandink:light-dark(#fff,#eafaf2);--red:light-dark(#c62828,#ff7b72);--amb:light-dark(#9a6400,#f0b54a);--blue:light-dark(#2457c5,#8fb2ff);--card:light-dark(#fff,#111814)}
-:root{--v1:light-dark(#257de0,#338ced);--v2:light-dark(#f47230,#e76624);--v3:light-dark(#00b894,#00a888);--v4:light-dark(#f2a600,#d28e05);--v5:light-dark(#ee7fac,#e24d8b);--v6:light-dark(#6a4ce2,#9887ef);--axis:light-dark(#c2c2c2,#474747)}
+:root{color-scheme:light dark;--page:light-dark(#e8f1f5,#0a1a22);--bg:light-dark(#fff,#0f242e);--ink:light-dark(#12303d,#e9f2f6);--mute:light-dark(#47606b,#a3b8c2);--line:light-dark(#d3e0e6,#264250);--mist:light-dark(#eef5f8,#1a3542);--pri:light-dark(#0b4f6c,#8fd0ec);--fill:#0b4f6c;--sun:#ffc93c;--sunink:#12303d;--g:#00a862;--gd:light-dark(#007a49,#45d497);--red:light-dark(#a8321a,#ff8f7a);--amb:light-dark(#855600,#f0b54a);--blue:light-dark(#2457c5,#8fb2ff);--card:light-dark(#fff,#122a35)}
+:root{--v1:light-dark(#257de0,#338ced);--v2:light-dark(#f47230,#e76624);--v3:light-dark(#00b894,#00a888);--v4:light-dark(#f2a600,#d28e05);--v5:light-dark(#ee7fac,#e24d8b);--v6:light-dark(#6a4ce2,#9887ef);--v7:light-dark(#8a6d3b,#c2a26a);--v8:light-dark(#5c7480,#8ea7b3);--axis:light-dark(#b4c3ca,#47606c)}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif}
-h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif;font-weight:500;line-height:1.05;margin:0}
+body{margin:0;background:var(--page);color:var(--ink);font:500 16px/1.5 Nunito,system-ui,sans-serif}
+h1,h2,h3{font-family:Nunito,system-ui,sans-serif;font-weight:900;line-height:1.15;margin:0}
 button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
-button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer}
-button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+button{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:700;cursor:pointer}
+button:hover{background:var(--mist)}
+button.pri{background:var(--sun);color:var(--sunink);border-color:var(--sun);font-weight:900}
+button.pri:hover{background:#ffb90a}
 button:disabled{opacity:.6;cursor:default}
-button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--g);outline-offset:2px}
-label{display:grid;gap:4px;font-size:14px;font-weight:500}
-label input,label select,label textarea{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--bg);font-weight:400}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--v1);outline-offset:2px}
+label{display:grid;gap:5px;font-size:15px;font-weight:800}
+label input,label select,label textarea{min-height:46px;border:1px solid light-dark(#8fa5af,#4d6b79);border-radius:14px;padding:8px 14px;background:var(--bg);font-weight:500}
 .err{color:var(--red);font-size:14px;min-height:1.4em}
 .note{font-size:13px;color:var(--mute)}
-a{color:var(--gd)}
+a{color:var(--pri)}
+.casco{display:block;width:100%;height:auto}
