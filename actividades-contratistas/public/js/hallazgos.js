@@ -3,7 +3,8 @@
 // mapa de calor y mini gráfico de tendencia).
 // - gv_hallazgos: un documento por hallazgo registrado
 //     { contratista_id, tipo (id en gv_hallazgo_tipos), tipo_nombre (copia del nombre),
-//       fecha "YYYY-MM-DD", cantidad (número), obs }
+//       fecha "YYYY-MM-DD", cantidad (número), obs,
+//       cierres: [{ fecha, cantidad }] correcciones del contratista; sin el campo = todo abierto }
 // - gv_hallazgo_tipos: la lista de hallazgos que el admin define (botón ⚙️ del formulario).
 //   Se siembra una sola vez (doc "_meta") para que borrar todo no la vuelva a llenar.
 // - Los 33 criterios del estándar de auditoría (estandar.js) son opciones fijas que se ofrecen
@@ -32,7 +33,7 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.g
 const fmt = (s) => (s ? s.split("-").reverse().join("-") : "");
 
 let isAdmin = false, C = {}, H = {}, HT = {};
-let editH = null, editT = null, verTodas = false, verTodasDs = false;
+let editH = null, editT = null, verTodas = false, verTodasDs = false, verTodasAb = false, cierreId = null;
 
 const tipos = () => Object.values(HT).filter((t) => !t.meta).sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0) || a.nombre.localeCompare(b.nombre));
 const tipoNombre = (h) => ESTANDAR_POR_ID[h.tipo]?.nombre || HT[h.tipo]?.nombre || h.tipo_nombre || "Hallazgo";
@@ -41,6 +42,15 @@ const DS44_IDS = new Set(DS44.map((c) => c._id));
 const conNorma = (ts) => ts.map((c) => (DS44_IDS.has(c._id) ? { ...c, nombre: `${c.nombre} (DS 44)` } : c));
 const opcionesEstandar = (pre = "") => ESTANDAR_CATEGORIAS.map((cat) =>
   `<optgroup label="Estándar: ${esc(cat)}">${opciones(conNorma(ESTANDAR.filter((c) => c.categoria === cat)), pre)}</optgroup>`).join("");
+// Un hallazgo se cierra por cantidad corregida: abierto = cantidad - lo ya corregido.
+const cierresDe = (h) => [...(h.cierres || [])].sort((a, b) => a.fecha.localeCompare(b.fecha));
+const cerrados = (h) => Math.min(Number(h.cantidad) || 0, cierresDe(h).reduce((s, c) => s + (Number(c.cantidad) || 0), 0));
+const abiertos = (h) => (Number(h.cantidad) || 0) - cerrados(h);
+function estadoHtml(h) {
+  const c = cerrados(h), a = abiertos(h);
+  const [color, txt] = !a ? ["var(--g)", "Cerrado"] : c ? ["var(--v4)", `${c} de ${h.cantidad} corregidos`] : ["var(--red)", "Abierto"];
+  return `<span class="hzest"><i style="background:${color}"></i>${txt}</span>`;
+}
 const empNombre = (id) => C[id]?.nombre || "Sin contratista";
 
 let toastTimer;
@@ -60,10 +70,10 @@ function fillFilters() {
 }
 
 function renderList() {
-  const fc = $("hzFC").value, ft = $("hzFT").value, d1 = $("hzFD").value, d2 = $("hzFH").value;
+  const fc = $("hzFC").value, ft = $("hzFT").value, d1 = $("hzFD").value, d2 = $("hzFH").value, fe = $("hzFE").value;
   const all = Object.values(H);
   const rows = all
-    .filter((h) => (!fc || h.contratista_id === fc) && (!ft || h.tipo === ft) && (!d1 || h.fecha >= d1) && (!d2 || h.fecha <= d2))
+    .filter((h) => (!fc || h.contratista_id === fc) && (!ft || h.tipo === ft) && (!d1 || h.fecha >= d1) && (!d2 || h.fecha <= d2) && (!fe || (fe === "a") === abiertos(h) > 0))
     .sort((a, b) => (b.fecha || "").localeCompare(a.fecha || ""));
   if (!all.length) {
     $("hzTbl").innerHTML = isAdmin
@@ -73,10 +83,10 @@ function renderList() {
   }
   if (!rows.length) { $("hzTbl").innerHTML = `<div class="emptyt">Ningún hallazgo coincide con los filtros.</div>`; return; }
   const total = rows.reduce((s, h) => s + (Number(h.cantidad) || 0), 0);
-  $("hzTbl").innerHTML = `<p class="sub" style="margin:0 0 8px">${rows.length} registro${rows.length > 1 ? "s" : ""} · ${total} hallazgo${total !== 1 ? "s" : ""} en total</p>
-<table class="stack"><thead><tr><th>Fecha</th><th>Contratista</th><th>Hallazgo</th><th>Cantidad</th><th>Observación</th><th class="admin-only"></th></tr></thead><tbody>${rows
-    .map((h) => `<tr><td class="date">${esc(fmt(h.fecha))}</td><td>${esc(empNombre(h.contratista_id))}</td><td><span class="tipo">${esc(tipoNombre(h))}</span></td><td class="n">${Number(h.cantidad) || 0}</td><td class="desc">${esc(h.obs || "")}</td>
-<td class="acts admin-only"><button type="button" data-hzed="${h._id}">Editar</button> <button type="button" data-hzrm="${h._id}">Borrar</button></td></tr>`)
+  $("hzTbl").innerHTML = `<p class="sub" style="margin:0 0 8px">${rows.length} registro${rows.length > 1 ? "s" : ""} · ${total} hallazgo${total !== 1 ? "s" : ""} en total · ${rows.reduce((s, h) => s + abiertos(h), 0)} por corregir</p>
+<table class="stack"><thead><tr><th>Fecha</th><th>Contratista</th><th>Hallazgo</th><th>Cantidad</th><th>Estado</th><th>Observación</th><th class="admin-only"></th></tr></thead><tbody>${rows
+    .map((h) => `<tr><td class="date">${esc(fmt(h.fecha))}</td><td>${esc(empNombre(h.contratista_id))}</td><td><span class="tipo">${esc(tipoNombre(h))}</span></td><td class="n">${Number(h.cantidad) || 0}</td><td>${estadoHtml(h)}</td><td class="desc">${esc(h.obs || "")}</td>
+<td class="acts admin-only"><button type="button" data-hzci="${h._id}">${abiertos(h) ? "Cerrar" : "Ver cierre"}</button> <button type="button" data-hzed="${h._id}">Editar</button> <button type="button" data-hzrm="${h._id}">Borrar</button></td></tr>`)
     .join("")}</tbody></table>`;
 }
 
@@ -116,12 +126,57 @@ $("fmH").addEventListener("submit", async (e) => {
   const contratista_id = $("hC").value, tipo = $("hT").value, fecha = $("hF").value, cantidad = parseInt($("hQ").value, 10);
   if (!contratista_id || !tipo || !fecha) { $("hErr").textContent = "Elige contratista, hallazgo y fecha."; return; }
   if (!(cantidad >= 1)) { $("hErr").textContent = "La cantidad debe ser 1 o más."; return; }
+  // Se relee de H: las correcciones pudieron cambiar con el formulario abierto.
+  const cierres = cierresDe(H[editH?._id] || {}), corregidos = cierres.reduce((s, c) => s + c.cantidad, 0);
+  if (cantidad < corregidos) { $("hErr").textContent = `Ya hay ${corregidos} corregidos: la cantidad no puede ser menor.`; return; }
+  if (cierres.length && fecha > cierres[0].fecha) { $("hErr").textContent = `La primera corrección es del ${fmt(cierres[0].fecha)}: la fecha no puede ser posterior.`; return; }
   const id = editH?._id || newId(COL_H);
   try {
-    await fbSave(COL_H, id, { contratista_id, tipo, tipo_nombre: ESTANDAR_POR_ID[tipo]?.nombre || HT[tipo]?.nombre || editH?.tipo_nombre || "", fecha, cantidad, obs: $("hO").value.trim() });
+    await fbSave(COL_H, id, { contratista_id, tipo, tipo_nombre: ESTANDAR_POR_ID[tipo]?.nombre || HT[tipo]?.nombre || editH?.tipo_nombre || "", fecha, cantidad, obs: $("hO").value.trim(), ...(cierres.length ? { cierres } : {}) });
     $("dH").close();
     flash(editH ? "Hallazgo actualizado" : "Hallazgo registrado");
   } catch (err) { $("hErr").textContent = "No se pudo guardar: " + err.message; }
+});
+
+// ---------------- Cerrar hallazgo (correcciones por cantidad) ----------------
+function renderCierre() {
+  const h = H[cierreId];
+  if (!h) { $("dCI").close(); return; }
+  const a = abiertos(h), cs = cierresDe(h);
+  $("ciInfo").textContent = `${empNombre(h.contratista_id)} · ${tipoNombre(h)} · registrado el ${fmt(h.fecha)}`;
+  $("ciEst").innerHTML = `${estadoHtml(h)} <small class="note">${a ? `Quedan ${a} por corregir` : `Los ${h.cantidad} están corregidos`}</small>`;
+  $("ciList").innerHTML = cs.map((c, i) => `<div class="tiprow"><span class="tipname">${fmt(c.fecha)}<small>${c.cantidad} corregido${c.cantidad !== 1 ? "s" : ""}</small></span>
+<button type="button" data-hzcq="${i}">Quitar</button></div>`).join("");
+  $("fmCI").hidden = !a;
+  $("ciQ").max = a; $("ciF").min = h.fecha; $("ciF").max = today();
+}
+function openCierre(id) {
+  if (!isAdmin) return;
+  cierreId = id;
+  $("ciErr").textContent = "";
+  renderCierre();
+  $("ciQ").value = abiertos(H[id]); $("ciF").value = today();
+  $("dCI").showModal();
+}
+async function guardarCierres(cierres, msg) {
+  const h = H[cierreId];
+  try {
+    await fbSave(COL_H, cierreId, { ...h, cierres });
+    $("ciErr").textContent = "";
+    if (H[cierreId]) { renderCierre(); $("ciQ").value = abiertos(H[cierreId]) || 1; }
+    flash(msg);
+    return true;
+  } catch (err) { $("ciErr").textContent = "No se pudo guardar: " + err.message; return false; }
+}
+$("fmCI").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const h = H[cierreId];
+  if (!isAdmin || !h) return;
+  const cantidad = parseInt($("ciQ").value, 10), fecha = $("ciF").value, a = abiertos(h);
+  if (!(cantidad >= 1 && cantidad <= a)) { $("ciErr").textContent = `Anota entre 1 y ${a}.`; return; }
+  if (!fecha || fecha < h.fecha || fecha > today()) { $("ciErr").textContent = `La fecha debe estar entre el ${fmt(h.fecha)} y hoy.`; return; }
+  const ok = await guardarCierres([...cierresDe(h), { fecha, cantidad }], cantidad === a ? "Hallazgo cerrado" : "Corrección guardada");
+  if (ok && cantidad === a) $("dCI").close();
 });
 
 // ---------------- Lista de hallazgos (⚙️) ----------------
@@ -195,7 +250,7 @@ function renderTopHallazgos() {
 // criterio que falla en Tazki y también en la auditoría manual se cuenta una sola vez, y una
 // empresa con muchos trabajadores no queda peor solo por su tamaño. Un criterio falla si:
 //  - en Tazki el documento está vencido, rechazado o falta (en trabajadores: a uno o más), o
-//  - hay un hallazgo registrado a mano con ese criterio en los últimos 12 meses.
+//  - hay un hallazgo registrado a mano, todavía abierto, con ese criterio en los últimos 12 meses.
 const MALOS = AUTO.map((x) => x[1]);
 const SEMAFORO = [
   { min: 3, label: "Crítico", rango: "3 o más criterios", color: "var(--red)" },
@@ -208,7 +263,7 @@ function evaluarDs44(id, trabajadores, desde, soloManual) {
   const fallas = [];
   let aplican = 0;
   DS44.forEach((c) => {
-    const manual = Object.values(H).some((h) => h.contratista_id === id && h.tipo === c._id && h.fecha >= desde && Number(h.cantidad) > 0);
+    const manual = Object.values(H).some((h) => h.contratista_id === id && h.tipo === c._id && h.fecha >= desde && abiertos(h) > 0);
     const regs = soloManual ? [] : c.trabajador ? trabajadores : [HIST.DE[id]];
     const estados = regs.map((r) => r?.docs?.[c.doc]).filter((v) => v && v !== "No aplica");
     const malos = estados.filter((v) => MALOS.includes(v));
@@ -229,9 +284,9 @@ function renderDs44() {
   const todas = Object.values(C).map((c) => ({ nombre: c.nombre, ...evaluarDs44(c._id, porEmpresa[c._id] || [], desde, soloManual) }));
   const rows = todas.filter((e) => e.aplican).sort((a, b) => b.fallas.length - a.fallas.length || a.nombre.localeCompare(b.nombre));
   if (!rows.length) {
-    const otros = Object.values(H).filter((h) => h.fecha >= desde && !DS44_IDS.has(h.tipo)).length;
+    const otros = Object.values(H).filter((h) => h.fecha >= desde && abiertos(h) > 0 && !DS44_IDS.has(h.tipo)).length;
     box.innerHTML = `<p class="empty">${soloManual
-      ? `No has registrado hallazgos del DS 44 en los últimos 12 meses.${otros ? ` Tienes ${otros} de otros criterios, que no cuentan aquí: míralos en el ranking y en la matriz.` : ""} Para que una empresa aparezca, usa "+ Nuevo hallazgo" y elige un criterio marcado (DS 44): ${DS44.map((c) => c.codigo).join(", ")}.` : "Aún no hay datos. Importa los Excel en Doc. Trabajadores / Doc. Empresa o registra hallazgos."}</p>`;
+      ? `No tienes hallazgos abiertos del DS 44 en los últimos 12 meses.${otros ? ` Tienes ${otros} abiertos de otros criterios, que no cuentan aquí: míralos en el ranking y en la matriz.` : ""} Para que una empresa aparezca, usa "+ Nuevo hallazgo" y elige un criterio marcado (DS 44): ${DS44.map((c) => c.codigo).join(", ")}.` : "Aún no hay datos. Importa los Excel en Doc. Trabajadores / Doc. Empresa o registra hallazgos."}</p>`;
     return;
   }
   const sinDatos = todas.length - rows.length;
@@ -245,9 +300,42 @@ function renderDs44() {
 <span class="sl">${i + 1}. ${esc(e.nombre)} <small>${s.label}</small>${n ? `<br><small>${e.fallas.map((f) => f.codigo).join(", ")}</small>` : ""}</span><span class="strack"><i style="width:${(n / DS44.length) * 100}%;background:${s.color}"></i></span><span class="sv">${n} <small>de ${soloManual ? DS44.length : e.aplican}</small></span></div>`;
     }).join("")
     + `<div class="hz-foot"><p class="empty">Criterios del DS 44 que incumple cada empresa: ${DS44.map((c) => c.codigo).join(", ")}. ${soloManual
-      ? "Solo hallazgos que registraste en los últimos 12 meses."
-      : "Un criterio falla si el documento está vencido, rechazado o falta en Tazki (basta un trabajador), o si lo registraste como hallazgo en los últimos 12 meses."}${sinDatos ? ` ${sinDatos} ${sinDatos === 1 ? "empresa" : "empresas"} sin ${soloManual ? "hallazgos registrados" : "datos"} no ${sinDatos === 1 ? "aparece" : "aparecen"}.` : ""}</p>
+      ? "Solo hallazgos abiertos que registraste en los últimos 12 meses."
+      : "Un criterio falla si el documento está vencido, rechazado o falta en Tazki (basta un trabajador), o si tienes un hallazgo abierto de los últimos 12 meses."}${sinDatos ? ` ${sinDatos} ${sinDatos === 1 ? "empresa" : "empresas"} sin ${soloManual ? "hallazgos registrados" : "datos"} no ${sinDatos === 1 ? "aparece" : "aparecen"}.` : ""}</p>
   ${rows.length > TOP ? `<button type="button" data-dsmore>${verTodasDs ? `Ver solo las ${TOP} primeras` : `Ver las ${rows.length} empresas`}</button>` : ""}</div>`;
+}
+
+// ---------------- Hallazgos abiertos y cerrados por empresa (Estadísticas) ----------------
+// Solo los registrados a mano. El año es el del registro del hallazgo, no el de la corrección.
+function renderAbiertos() {
+  const box = $("stAb"), sel = $("stAbYear");
+  const all = Object.values(H).filter((h) => h.fecha && Number(h.cantidad) > 0);
+  const cur = today().slice(0, 4);
+  const years = [...new Set([cur, ...all.map((h) => h.fecha.slice(0, 4))])].sort((a, b) => b.localeCompare(a));
+  const y = years.includes(sel.value) ? sel.value : cur;
+  sel.innerHTML = years.map((v) => `<option${v === y ? " selected" : ""}>${esc(v)}</option>`).join("");
+
+  const emp = {}; // contratista -> { ab, ce, dias } (dias = suma de días por documento corregido)
+  all.filter((h) => h.fecha.startsWith(y)).forEach((h) => {
+    const g = (emp[h.contratista_id] ||= { nombre: empNombre(h.contratista_id), ab: 0, ce: 0, dias: 0 });
+    g.ab += abiertos(h); g.ce += cerrados(h);
+    cierresDe(h).forEach((c) => { g.dias += Math.round((Date.parse(c.fecha) - Date.parse(h.fecha)) / 864e5) * c.cantidad; });
+  });
+  const rows = Object.values(emp).sort((a, b) => b.ab - a.ab || b.ce - a.ce || a.nombre.localeCompare(b.nombre));
+  if (!rows.length) { box.innerHTML = `<p class="empty">No hay hallazgos registrados en ${esc(y)}.</p>`; return; }
+  const sum = (k) => rows.reduce((s, r) => s + r[k], 0);
+  const ab = sum("ab"), ce = sum("ce"), max = Math.max(...rows.map((r) => r.ab + r.ce));
+  const pct = (r) => Math.floor((r.ce / (r.ab + r.ce)) * 100); // 100% solo si está todo cerrado
+  const prom = (r) => { const d = Math.round(r.dias / r.ce); return `${d} ${d === 1 ? "día" : "días"}`; };
+  const vis = verTodasAb ? rows : rows.slice(0, TOP);
+  box.innerHTML = `<div class="semaf"><span><i style="background:var(--red)"></i><b>${ab}</b> Abiertos</span><span><i style="background:var(--g)"></i><b>${ce}</b> Cerrados</span><span><b>${pct({ ab, ce })}%</b> de cierre</span>${ce ? `<span><b>${prom({ ce, dias: sum("dias") })}</b> en corregir, en promedio</span>` : ""}</div>`
+    + vis.map((r, i) => {
+      const tip = `${r.nombre}: ${r.ab} abiertos, ${r.ce} cerrados (${pct(r)}% de cierre)${r.ce ? `. Tarda ${prom(r)} en promedio` : ""}`;
+      return `<div class="srow wide hzrank" tabindex="0" data-tip="${esc(tip)}">
+<span class="sl">${i + 1}. ${esc(r.nombre)}<br><small>${r.ab} abierto${r.ab !== 1 ? "s" : ""} · ${r.ce} cerrado${r.ce !== 1 ? "s" : ""}${r.ce ? ` · ${prom(r)}` : ""}</small></span><span class="strack seg">${r.ab ? `<i style="width:${(r.ab / max) * 100}%;background:var(--red)"></i>` : ""}${r.ce ? `<i style="width:${(r.ce / max) * 100}%;background:var(--g)"></i>` : ""}</span><span class="sv">${pct(r)}%</span></div>`;
+    }).join("")
+    + `<div class="hz-foot"><p class="empty">Hallazgos registrados por ti en ${esc(y)}. El % es lo corregido por cada empresa; los días van desde el registro hasta la corrección. Las correcciones se anotan en Gestión → Hallazgos, con el botón "Cerrar".</p>
+  ${rows.length > TOP ? `<button type="button" data-abmore>${verTodasAb ? `Ver solo las ${TOP} primeras` : `Ver las ${rows.length} empresas`}</button>` : ""}</div>`;
 }
 
 // ---------------- Matriz de auditoría (Estadísticas) ----------------
@@ -363,15 +451,18 @@ function renderAll() {
   renderList();
   if ($("dH").open) fillForm();
   if ($("dHT").open) renderTipos();
+  if ($("dCI").open) renderCierre();
   renderTopHallazgos();
   renderDs44();
+  renderAbiertos();
   renderMatriz();
 }
 
 // ---------------- Eventos ----------------
-["hzFC", "hzFT", "hzFD", "hzFH"].forEach((id) => $(id).addEventListener("change", renderList));
+["hzFC", "hzFT", "hzFE", "hzFD", "hzFH"].forEach((id) => $(id).addEventListener("change", renderList));
 $("hzFClear").onclick = () => { $("hzFD").value = ""; $("hzFH").value = ""; renderList(); };
 $("stDs44Src").addEventListener("change", renderDs44);
+$("stAbYear").addEventListener("change", renderAbiertos);
 $("stTopHYear").addEventListener("change", renderTopHallazgos);
 $("stHallYear").addEventListener("change", renderMatriz);
 $("stHallTipo").addEventListener("change", renderMatriz);
@@ -383,7 +474,13 @@ document.body.addEventListener("click", async (e) => {
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
   if ("hznew" in d) return openH();
   if ("dsmore" in d) { verTodasDs = !verTodasDs; return renderDs44(); }
+  if ("abmore" in d) { verTodasAb = !verTodasAb; return renderAbiertos(); }
   if ("hzmore" in d) { verTodas = !verTodas; return renderMatriz(); }
+  if (d.hzci) return openCierre(d.hzci);
+  if (d.hzcq) {
+    if (!isAdmin || !H[cierreId] || !confirm("¿Quitar esta corrección? Esa cantidad vuelve a quedar abierta.")) return;
+    return void guardarCierres(cierresDe(H[cierreId]).filter((_, i) => i !== Number(d.hzcq)), "Corrección quitada");
+  }
   if (d.hzed) return openH(H[d.hzed]);
   if (d.hzrm) {
     if (!isAdmin || !confirm("¿Borrar este hallazgo? No se puede deshacer.")) return;

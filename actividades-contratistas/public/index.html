@@ -99,6 +99,7 @@
     <div class="filters">
       <select id="hzFC" aria-label="Contratista"><option value="">Todos los contratistas</option></select>
       <select id="hzFT" aria-label="Hallazgo"><option value="">Todos los hallazgos</option></select>
+      <select id="hzFE" aria-label="Estado"><option value="">Abiertos y cerrados</option><option value="a">Solo abiertos</option><option value="c">Solo cerrados</option></select>
       <label class="finline">Desde <input id="hzFD" type="date" aria-label="Desde"></label>
       <label class="finline">Hasta <input id="hzFH" type="date" aria-label="Hasta"></label>
       <button type="button" id="hzFClear">Quitar fechas</button>
@@ -120,6 +121,12 @@
           <select id="stDs44Src" aria-label="Datos" style="min-height:32px;margin-inline-start:8px"><option value="">Tazki + mi auditoría</option><option value="m">Solo mi auditoría</option></select>
         </h3>
         <div id="stDs44"></div>
+      </div>
+      <div class="card" style="grid-column:1/-1">
+        <h3>Hallazgos abiertos y cerrados por empresa
+          <select id="stAbYear" aria-label="Año" style="min-height:32px;margin-inline-start:8px"></select>
+        </h3>
+        <div id="stAb"></div>
       </div>
       <div class="card" style="grid-column:1/-1">
         <h3>Matriz de auditoría documental: recurrencia de hallazgos por empresa
@@ -312,6 +319,21 @@
   <p class="err" id="hErr" role="alert"></p>
   <div class="row"><button type="button" data-close>Cancelar</button><button class="pri" type="submit">Guardar</button></div>
 </form></dialog>
+
+<dialog id="dCI">
+  <div style="padding:22px">
+    <h2 style="margin:0 0 4px">Cerrar hallazgo</h2>
+    <p class="sub" id="ciInfo" style="margin:0 0 10px"></p>
+    <p id="ciEst" style="margin:0 0 10px"></p>
+    <div id="ciList" class="tiplist"></div>
+    <form id="fmCI" style="margin-top:14px;padding:0" novalidate>
+      <div class="two"><label>¿Cuántos corrigió?<input id="ciQ" type="number" min="1" step="1" required></label><label>Fecha de corrección<input id="ciF" type="date" required></label></div>
+      <div class="row"><button class="pri" type="submit">Guardar corrección</button></div>
+    </form>
+    <p class="err" id="ciErr" role="alert" style="margin:6px 0 0"></p>
+    <div class="row" style="margin-top:10px"><button type="button" data-close>Listo</button></div>
+  </div>
+</dialog>
 
 <dialog id="dHT">
   <div style="padding:22px">
