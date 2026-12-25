@@ -129,11 +129,21 @@ function renderSeg() {
 <div class="retbl"><table class="stack"><thead><tr><th>Empresa</th><th>Alerta</th><th class="n">Realizadas</th><th class="n">Reagendadas</th><th class="n">Canceladas</th><th class="n">Asistencia</th><th>Próxima reunión</th><th class="n">Vencidos</th><th class="n">Pendientes</th><th class="n">Rechazados</th><th class="n">Al día</th><th class="n">Hallazgos abiertos</th><th class="n">Compromisos abiertos</th></tr></thead><tbody>${rows.map((r) => `<tr>
 <td><button type="button" class="relink" data-ver="${esc(r.c._id)}">${esc(r.c.nombre)}</button></td>
 <td><span class="hzest"><i style="background:var(--${r.alerta[1]})"></i>${r.alerta[0]}</span></td>
-<td class="n">${r.realizadas} <small class="note">de ${r.total}</small></td><td class="n">${r.reagendadas}</td><td class="n">${r.canceladas}</td>
+<td class="n">${r.total || !isAdmin ? `${r.realizadas} <small class="note">de ${r.total}</small>` : `<button type="button" class="relink" data-resumar="${esc(r.c._id)}">Agendar</button>`}</td><td class="n">${r.reagendadas}</td><td class="n">${r.canceladas}</td>
 <td class="n">${r.asistencia == null ? "—" : r.asistencia + "%"}</td><td class="date">${esc(fmt(r.proxima)) || "—"}</td>
 <td class="n">${v(r.docs?.venc)}</td><td class="n">${v(r.docs?.falta)}</td><td class="n">${v(r.docs?.rech)}</td><td class="n">${v(r.docs?.vig)}</td>
 <td class="n">${r.hall}</td><td class="n">${r.comp}</td></tr>`).join("")}</tbody></table></div>
 <p class="note">Asistencia: realizadas sobre realizadas más canceladas. Reagendadas: reuniones que cambiaron de fecha al menos una vez. Los documentos (de la empresa y sus trabajadores) son los importados en Documentos: "Pendientes" son los que faltan. Alerta roja: tiene documentos vencidos. Amarilla: 2 o más reuniones canceladas o reagendadas.</p>`;
+}
+
+// Agenda de una vez las reuniones de una empresa que todavía no tiene ninguna.
+async function sumarAlPrograma(id) {
+  if (!isAdmin || D.reunionesDe(id).length) return;
+  const rs = programarEmpresa(id, D.reuniones(), today());
+  if (!rs.length) { flash("El programa no tiene fechas futuras. Agrega la reunión con + Nueva reunión."); return; }
+  if (!confirm(`¿Agendar ${pl(rs.length, "reunión", "reuniones")} con ${nombre(id)}? La primera sería el ${fmt(rs[0].fecha)} y la última el ${fmt(rs.at(-1).fecha)}.`)) return;
+  try { await D.guardarReuniones(rs); flash(`${nombre(id)}: ${pl(rs.length, "reunión agendada", "reuniones agendadas")}`); }
+  catch (err) { flash("No se pudo guardar: " + errTxt(err)); }
 }
 
 // ---------------- Resumen mensual ----------------
@@ -279,7 +289,7 @@ $("reImp").addEventListener("change", async (e) => {
 ${r.reuniones.length > nuevas.length ? `<p>${pl(r.reuniones.length - nuevas.length, "ya estaba en la app y no se toca", "ya estaban en la app y no se tocan")}, aunque el Excel diga otra cosa.</p>` : ""}
 ${r.sinEmpresa.length ? `<p class="err">No se cargan, porque la empresa no está en Contratistas: ${r.sinEmpresa.map(esc).join(", ")}.</p>` : ""}
 ${r.filasMalas ? `<p class="err">${pl(r.filasMalas, "fila sin fecha o estado válido no se carga", "filas sin fecha o estado válido no se cargan")}.</p>` : ""}`;
-    $("riSin").innerHTML = sin.length ? `<p>Estas empresas no tienen reuniones. Marca las que quieras sumar: tendrán una por ciclo desde hoy, en el último día de cada ciclo.</p>`
+    $("riSin").innerHTML = sin.length ? `<p>Estas empresas no tienen reuniones. Marca las que quieras sumar: tendrán una por ciclo desde hoy, en el día con menos reuniones.</p>`
       + sin.map((c) => `<label class="recheck"><input type="checkbox" value="${esc(c._id)}"${c.acreditacion === "Bloqueado" ? "" : " checked"}> ${esc(c.nombre)}${c.acreditacion === "Bloqueado" ? " (bloqueada)" : ""}</label>`).join("") : "";
     $("riMandL").hidden = !mand.length; $("riMand").checked = !!mand.length;
     $("riMandT").textContent = `Corregir ${pl(mand.length, "contratista", "contratistas")}: mandante ${MANDANTE}, sede ${SEDE}`;
@@ -291,7 +301,9 @@ ${r.filasMalas ? `<p class="err">${pl(r.filasMalas, "fila sin fecha o estado vá
 $("fmRI").addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!isAdmin || !impo) return;
-  const extra = [...$("riSin").querySelectorAll("input:checked")].flatMap((i) => programarEmpresa(i.value, impo.reuniones, today()));
+  // Una por una, para que cada empresa considere los días que ocupó la anterior.
+  const extra = [];
+  $("riSin").querySelectorAll("input:checked").forEach((i) => extra.push(...programarEmpresa(i.value, [...D.reuniones(), ...impo.nuevas, ...extra], today())));
   const btn = $("riOk"); btn.disabled = true;
   try {
     await D.guardarReuniones([...impo.nuevas, ...extra]);
@@ -341,6 +353,7 @@ document.body.addEventListener("click", (e) => {
   if (d.reop) { const r = buscar(d.reop); if (r) openR(r); return; }
   if (d.reday) { calSel = d.reday; return renderCal(); }
   if (d.renew) return openR(null, { fecha: d.renew });
+  if (d.resumar) return void sumarAlPrograma(d.resumar);
   if (d.recq) { comps.splice(Number(d.recq), 1); return renderComps(); }
   if ("resinreg" in d) {
     if ($("vRe").hidden) $("tRe").click();

@@ -320,7 +320,7 @@ input[type=file]::file-selector-button{font:inherit;font-weight:700;min-height:3
 dialog h2{font-size:26px}
 @media(max-width:600px){.filters>select{flex:1 1 100%;max-width:100%}.shead h2,.mx-title,.rhead h2{font-size:27px}.acts button:first-child{margin-inline-start:-10px}}
 /* ---------- Reuniones de seguimiento ---------- */
-#vRe [hidden],#dRe [hidden],#dRI [hidden]{display:none !important}
+#cReL[hidden],#vRe [hidden],#dRe [hidden],#dRI [hidden]{display:none !important}
 #reTbl,.retbl{background:var(--card);border-radius:20px;overflow-x:auto}
 #reTbl tr:last-child td,.retbl tr:last-child td{border-bottom:0}
 #reTbl>.sub{padding:14px 16px 0;margin:0}

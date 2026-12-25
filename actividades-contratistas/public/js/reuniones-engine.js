@@ -158,13 +158,21 @@ export function leerPrograma(filas, contratistas) {
   });
   return { reuniones, sinEmpresa: [...sinEmpresa], filasMalas };
 }
-// Reuniones para una empresa que no viene en el programa: una por ciclo, en el último día
-// de cada ciclo (ese día queda con una reunión más), desde hoy en adelante.
+// Reuniones para una empresa que se suma al programa: una por ciclo desde hoy, en el día con
+// menos reuniones de ese ciclo (a igualdad, el último), para no recargar un mismo día.
+// programa = reuniones que ya existen; las fechas de un ciclo son las originales, sin reagendas.
 export function programarEmpresa(id, programa, hoy) {
-  const fin = {};
-  programa.forEach((r) => { if (r.ciclo && (!fin[r.ciclo] || r.fecha > fin[r.ciclo].fecha)) fin[r.ciclo] = r; });
-  return Object.entries(fin).filter(([, r]) => r.fecha >= hoy).map(([ciclo, r]) => ({
-    _id: `c${pad(ciclo)}`, contratista_id: id, ciclo: Number(ciclo), fecha: r.fecha, estado: "programada",
-    horario: POR_CONFIRMAR, modalidad: POR_CONFIRMAR, tema: r.tema, responsable: r.responsable, asistentes: "", obs: "", reagendos: [], compromisos: [],
-  }));
+  const carga = {}, ciclos = {};
+  programa.forEach((r) => {
+    if (r.estado !== "cancelada") carga[r.fecha] = (carga[r.fecha] || 0) + 1;
+    const f = r.reagendos?.[0]?.de || r.fecha;
+    if (r.ciclo && f >= hoy) ((ciclos[r.ciclo] ||= { r, dias: new Set() }).dias.add(f));
+  });
+  return Object.entries(ciclos).map(([ciclo, { r, dias }]) => {
+    const fecha = [...dias].sort((a, b) => (carga[a] || 0) - (carga[b] || 0) || b.localeCompare(a))[0];
+    return {
+      _id: `c${pad(ciclo)}`, contratista_id: id, ciclo: Number(ciclo), fecha, estado: "programada",
+      horario: POR_CONFIRMAR, modalidad: POR_CONFIRMAR, tema: r.tema, responsable: r.responsable, asistentes: "", obs: "", reagendos: [], compromisos: [],
+    };
+  }).sort(porFecha);
 }
