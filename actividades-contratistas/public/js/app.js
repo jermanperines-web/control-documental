@@ -96,13 +96,44 @@ function agBloque(titulo, list, filtro, vacio, late) {
   return `<div class="agh${late ? " atras" : ""}"><h3>${titulo} <small>${list.length}</small></h3>${mas}</div>`
     + (list.length ? `<ul class="ags${late ? " atras" : ""}">${list.slice(0, AG_MAX).map(agItem).join("")}</ul>` : `<p class="agv">${vacio}</p>`);
 }
+// Saludo según el reloj del dispositivo, con un mensaje breve que rota cada hora.
+const SALUDOS = {
+  dia: ["¡Buenos días!", ["Que tengas una excelente jornada.", "Un buen momento para ordenar las prioridades del día.", "Empecemos con energía: paso a paso se avanza.", "Un café y a revisar la agenda."]],
+  tarde: ["¡Buenas tardes!", ["Que siga bien la jornada.", "Una pausa corta también ayuda a rendir mejor.", "Buen momento para revisar cómo va el día.", "Vamos bien, sigamos avanzando."]],
+  noche: ["¡Buenas noches!", ["Que tengas un buen descanso.", "Lo que falte puede esperar hasta mañana.", "Gracias por el trabajo de hoy.", "Descansar también es prevención."]],
+};
+let saludoDia = "";
+function renderSaludo() {
+  const d = new Date(), h = d.getHours();
+  const [hola, frases] = SALUDOS[h < 6 || h >= 20 ? "noche" : h < 12 ? "dia" : "tarde"];
+  $("hola").textContent = hola;
+  $("frase").textContent = frases[(d.getDate() + h) % frases.length];
+  saludoDia = today();
+  renderReloj(d);
+}
+// Reloj de Inicio: esfera con agujas, hora y fecha del dispositivo.
+function renderReloj(d) {
+  const s = d.getSeconds(), m = d.getMinutes() + s / 60, h = (d.getHours() % 12) + m / 60;
+  [["rjH", h * 30], ["rjM", m * 6], ["rjS", s * 6]].forEach(([id, g]) => $(id).setAttribute("transform", `rotate(${g} 50 50)`));
+  const hora = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  if ($("rjHora").textContent !== hora) $("rjHora").textContent = hora;
+  const fecha = d.toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "long" });
+  if ($("rjFecha").textContent !== fecha) $("rjFecha").textContent = fecha;
+}
+// Mantiene el reloj y el saludo al día aunque la página quede abierta; si cambió la fecha, también la agenda.
+function refrescarSaludo() {
+  if (document.hidden || !saludoDia) return;
+  if (saludoDia !== today()) renderPanel(); else renderSaludo();
+}
+renderSaludo();
+setInterval(refrescarSaludo, 1000);
+document.addEventListener("visibilitychange", refrescarSaludo);
 function renderPanel() {
   const all = Object.values(A), t = today(), w = addDays(t, 7), mes = t.slice(0, 7);
   const open = all.filter(isOpen).sort((a, b) => (a.fecha || "").localeCompare(b.fecha || ""));
   const late = open.filter(isLate), hoy = open.filter((a) => a.fecha === t), prox = open.filter((a) => a.fecha > t && a.fecha <= w);
   const done = all.filter((a) => a.estado === "Completada" && (a.fecha_fin || a.fecha || "").startsWith(mes)).length;
-  const h = new Date().getHours();
-  $("hola").textContent = h < 6 || h >= 20 ? "¡Buenas noches!" : h < 12 ? "¡Buenos días!" : "¡Buenas tardes!";
+  renderSaludo();
   const partes = [];
   if (late.length) partes.push(`${late.length} atrasada${late.length === 1 ? "" : "s"}`);
   if (hoy.length) partes.push(`${hoy.length} para hoy`);
