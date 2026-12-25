@@ -48,13 +48,16 @@ y abre http://localhost:8080/login.html.
 
 - `public/login.html`: inicio de sesión (Firebase Auth).
 - `public/index.html`: la app. Menú superior: Inicio (saludo y agenda), Actividades,
-  Contratistas, Hallazgos, Documentos, Reportes y Prioridades.
+  Contratistas, Reuniones, Hallazgos, Documentos, Reportes y Prioridades.
 - `public/js/firebase-init.js`: conexión a Firebase y funciones de guardado
   (`fbSave`/`fbGet`/`fbGetAll`/`fbDelete`).
 - `public/js/app.js`: lógica de actividades, contratistas, estadísticas y reporte.
 - `public/js/matriz.js`: pestaña "Matriz de prioridades" (Matriz de Eisenhower con
   calendario, delegación y vista Equipo), con interfaz distinta para administrador y
   usuario.
+- `public/js/reuniones.js`: sección "Reuniones" (programa, calendario, seguimiento por
+  empresa y resumen). Las reglas están en `reuniones-engine.js` (incluye los feriados, que
+  hay que ampliar cada año) y los datos en `reuniones-datos.js`.
 - `firestore.rules`: reglas de seguridad completas (publicar con
   `firebase deploy --only firestore:rules`).
 

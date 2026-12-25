@@ -355,7 +355,7 @@ function parrafo(doc, y, text, opts = {}) {
 }
 
 // ---------- construcción del informe ----------
-export function buildReport({ jsPDFCtor, contratistas, docTrab, docEmp, fecha, chartImages, historialRef }) {
+export function buildReport({ jsPDFCtor, contratistas, docTrab, docEmp, fecha, chartImages, historialRef, reuniones }) {
   const doc = newDoc(jsPDFCtor);
   const cs = [...contratistas].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
   const trabajadores = Object.values(docTrab || {});
@@ -498,6 +498,32 @@ export function buildReport({ jsPDFCtor, contratistas, docTrab, docEmp, fecha, c
       }),
       colWidths: [84, 22, 40, 40],
     });
+  }
+
+  // ---- reuniones de seguimiento (si ya hay un programa cargado) ----
+  if (reuniones) {
+    const { hoy, meses, empresas } = reuniones, suma = (list, k) => list.reduce((s, x) => s + x[k], 0);
+    const f = (s) => (s ? s.split("-").reverse().join("-") : "-");
+    const cols = ["programada", "realizada", "cancelada", "reagendada", "total"];
+    const hasta = meses.filter((m) => m.mes <= hoy.slice(0, 7));
+    y = addPage(doc, "Reuniones de seguimiento");
+    y = parrafo(doc, y + 2,
+      `El programa considera ${suma(meses, "total")} reuniones de seguimiento documental con ${empresas.filter((e) => e.total).length} empresas. A la fecha se han realizado ${suma(empresas, "realizadas")} y cancelado ${suma(empresas, "canceladas")}; ${suma(empresas, "sinReg")} ya pasaron y no tienen resultado registrado.`);
+    if (hasta.length) y = drawTable(doc, {
+      y, title: "Reuniones por mes, hasta el mes en curso",
+      head: ["Mes", "Programadas", "Realizadas", "Canceladas", "Reagendadas", "Total"],
+      rows: [...hasta.map((m) => [m.nombre, ...cols.map((k) => m[k])]), ["Total", ...cols.map((k) => suma(hasta, k))]],
+      colWidths: [47, 27, 27, 27, 27, 27],
+    });
+    y = drawTable(doc, {
+      y: y + 3, title: "Seguimiento por empresa",
+      head: ["Contratista", "Realiz.", "Reag.", "Cancel.", "Asist.", "Próxima", "Docs. vencidos", "Docs. pend.", "Hallazgos abiertos", "Comprom. abiertos", "Alerta"],
+      rows: empresas.map((e) => [e.c.nombre, e.realizadas, e.reagendadas, e.canceladas, e.asistencia == null ? "-" : `${e.asistencia}%`, f(e.proxima), e.docs?.venc ?? "s/d", e.docs?.falta ?? "s/d", e.hall, e.comp, e.alerta[0]]),
+      rowFills: empresas.map((e) => (e.alerta[1] === "red" ? COLORS.rowRed : e.alerta[1] === "amb" ? COLORS.rowAmb : null)),
+      colWidths: [37, 12, 11, 13, 12, 18, 15, 12, 17, 16, 19],
+      fontSize: 7.2,
+    });
+    y = parrafo(doc, y, "Asistencia: reuniones realizadas sobre realizadas más canceladas. Los documentos vencidos y pendientes suman los de la empresa y los de sus trabajadores.", { size: 8 });
   }
 
   // ---- detalle por contratista ----

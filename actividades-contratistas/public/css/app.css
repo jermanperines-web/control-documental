@@ -319,3 +319,36 @@ input[type=file]::file-selector-button{font:inherit;font-weight:700;min-height:3
 #vDE .chartbox{margin-bottom:14px}
 dialog h2{font-size:26px}
 @media(max-width:600px){.filters>select{flex:1 1 100%;max-width:100%}.shead h2,.mx-title,.rhead h2{font-size:27px}.acts button:first-child{margin-inline-start:-10px}}
+/* ---------- Reuniones de seguimiento ---------- */
+#vRe [hidden],#dRe [hidden],#dRI [hidden]{display:none !important}
+#reTbl,.retbl{background:var(--card);border-radius:20px;overflow-x:auto}
+#reTbl tr:last-child td,.retbl tr:last-child td{border-bottom:0}
+#reTbl>.sub{padding:14px 16px 0;margin:0}
+.rekpis{grid-template-columns:repeat(5,minmax(0,1fr))}
+.rekpis>div{background:var(--card)}
+.rekpis .alerta b{color:var(--red)}
+.rekpis button{min-height:36px;padding:0;border:0;background:none;color:var(--pri);font-size:14px;margin-inline-start:8px;text-decoration:underline}
+.est.rest{background:color-mix(in srgb,var(--c) 18%,var(--card));border-color:color-mix(in srgb,var(--c) 45%,var(--card))}
+.recal{grid-template-columns:repeat(5,minmax(0,1fr))}
+.recal .mx-day{min-height:104px}
+.recal .mx-day.vacio{visibility:hidden}
+.recal .mx-day.feriado{background:var(--line)}
+.rechip{display:block;border-radius:6px;padding:2px 6px;font-size:12px;font-weight:700;background:color-mix(in srgb,var(--c) 20%,var(--card));box-shadow:inset 3px 0 0 var(--c);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.releg{margin:0 0 10px}
+#reDay .agi{background:var(--mist)}
+.agi>i.refecha{align-content:center;font-style:normal;text-align:center;line-height:1.05}.agi>i.refecha b{font-size:18px;font-weight:900}.agi>i.refecha small{font-size:12px;color:var(--ink)}
+.resr button{min-height:36px;margin-inline-start:6px}
+.retbl{margin-bottom:12px}
+.relink{border:0;background:none;padding:0;text-align:start;border-radius:6px;color:var(--pri);font-weight:800}
+#reRes .stats{margin-bottom:18px}
+.rectx{background:var(--mist);border-radius:16px;padding:14px 16px;font-size:15px}.rectx:empty{display:none}
+.rectx h3,.reh3{font-size:17px;margin:0 0 6px}.rectx p{margin:4px 0}.rectx ul{margin:0;padding-inline-start:20px}
+.recomp{display:grid;grid-template-columns:minmax(0,1fr) 10.5em auto;gap:8px;margin-top:8px}
+.recomp input{min-height:44px;border:1px solid var(--line);border-radius:14px;padding:0 12px;background:var(--bg)}
+label.recheck{display:flex;align-items:center;gap:10px;font-weight:600;margin:6px 0}label.recheck input{min-height:0;width:20px;height:20px;flex:none}
+.relist{list-style:none;margin:0;padding:0;display:grid;gap:8px}.relist li{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}.relist li>span:first-child{min-width:5.5em}
+@media(max-width:820px){.rekpis{grid-template-columns:repeat(2,minmax(0,1fr))}.recal .mx-day{min-height:64px}.recal .rechip{font-size:0;height:7px;padding:0;background:var(--c)}.recal .mx-more{display:none}}
+@media(max-width:600px){.recomp{grid-template-columns:minmax(0,1fr) auto}.recomp input:first-child{grid-column:1/-1}}
+.retbl th.n{text-align:right}@media(min-width:601px){#reSeg th,#reSeg td{padding-inline:7px;font-size:14px}#reSeg th{font-size:12.5px}}
+#reDay h3{text-transform:none}#reDay h3::first-letter{text-transform:uppercase}
+@media(min-width:1081px) and (max-width:1420px){.top .wrap{gap:10px}.menu{gap:0}.menu button{padding:0 11px}.top .marca{font-size:17px}}

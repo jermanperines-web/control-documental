@@ -17,6 +17,7 @@
     <button type="button" id="tO" aria-current="page">Inicio</button>
     <button type="button" id="tA">Actividades</button>
     <button type="button" id="tC">Contratistas</button>
+    <button type="button" id="tRe">Reuniones</button>
     <button type="button" id="tH">Hallazgos</button>
     <button type="button" id="gD">Documentos</button>
     <button type="button" id="gR">Reportes</button>
@@ -52,7 +53,7 @@
     </div>
     <div class="agenda">
       <div id="agLate"></div>
-      <div><div id="agHoy"></div><div id="agProx"></div></div>
+      <div><div id="agHoy"></div><div id="agReu"></div><div id="agProx"></div></div>
     </div>
   </section>
 
@@ -73,6 +74,37 @@
   </section>
 
   <section id="vC" hidden><div class="shead"><h2>Contratistas</h2><button type="button" class="pri admin-only" id="bNewC">+ Nuevo contratista</button></div><div id="tblC"></div></section>
+
+  <section id="vRe" hidden>
+    <div class="shead"><h2>Reuniones</h2><div class="row admin-only" style="margin:0"><button type="button" id="reImpB">Cargar Excel del programa</button><input type="file" id="reImp" accept=".xlsx" hidden><button type="button" class="pri" id="bNewRe">+ Nueva reunión</button></div></div>
+    <p class="sub">Programa de reuniones de seguimiento documental con los contratistas.</p>
+    <p class="emptyt" id="reVacio">Cargando reuniones…</p>
+    <div id="reBody" hidden>
+      <div class="kpis rekpis" id="reK"></div>
+      <nav class="mx-tabs" role="tablist" aria-label="Vistas de reuniones">
+        <button type="button" role="tab" data-rev="programa" aria-selected="true">Programa</button>
+        <button type="button" role="tab" data-rev="calendario" aria-selected="false">Calendario</button>
+        <button type="button" role="tab" data-rev="empresas" aria-selected="false">Por empresa</button>
+        <button type="button" role="tab" data-rev="resumen" aria-selected="false">Resumen</button>
+      </nav>
+      <div data-rep="programa">
+        <div class="filters">
+          <select id="reM" aria-label="Mes"></select>
+          <select id="reC" aria-label="Contratista"></select>
+          <select id="reE" aria-label="Estado"><option value="">Todos los estados</option><option value="sinreg">Sin registrar</option><option value="programada">Programadas</option><option value="realizada">Realizadas</option><option value="cancelada">Canceladas</option><option value="reagendada">Reagendadas</option></select>
+        </div>
+        <div id="reTbl"></div>
+      </div>
+      <div data-rep="calendario" hidden>
+        <div class="mx-cal-head"><h3 id="reCalT"></h3><div class="filters" style="margin:0"><button type="button" id="reCalPrev" aria-label="Mes anterior">‹</button><button type="button" id="reCalHoy">Hoy</button><button type="button" id="reCalNext" aria-label="Mes siguiente">›</button></div></div>
+        <div class="legend releg"><span><i style="background:var(--red)"></i>Programada</span><span><i style="background:var(--g)"></i>Realizada</span><span><i style="background:var(--v6)"></i>Cancelada</span><span><i style="background:var(--v4)"></i>Reagendada</span></div>
+        <div class="mx-cal recal" id="reCal"></div>
+        <div id="reDay"></div>
+      </div>
+      <div data-rep="empresas" id="reSeg" hidden></div>
+      <div data-rep="resumen" id="reRes" hidden></div>
+    </div>
+  </section>
 
   <section id="vH" hidden>
     <div class="shead"><h2>Hallazgos</h2><button type="button" class="pri admin-only" id="bNewH">+ Nuevo hallazgo</button></div>
@@ -295,6 +327,34 @@
   <div class="row"><button type="button" data-close>Cancelar</button><button class="pri" type="submit">Guardar</button></div>
 </form></dialog>
 
+<dialog id="dRe" style="width:min(680px,94vw)"><form id="fmRe" novalidate>
+  <h2 id="reFt">Reunión de seguimiento</h2>
+  <label>Contratista<select id="reFC"></select></label>
+  <div class="two"><label>Fecha<input id="reFF" type="date"></label><label>Estado<select id="reFE"></select></label></div>
+  <p class="note" id="reFMov" style="margin:0"></p>
+  <div id="reCtx" class="rectx"></div>
+  <div class="two"><label>Horario<input id="reFH" maxlength="60" placeholder="Por confirmar"></label><label>Lugar o modalidad<input id="reFL" maxlength="120" placeholder="Por confirmar"></label></div>
+  <label>Tema<input id="reFT" maxlength="200"></label>
+  <div class="two"><label>Responsable<input id="reFR" maxlength="120"></label><label>Asistentes<input id="reFA" maxlength="200" placeholder="Nombres o cantidad"></label></div>
+  <label>Observaciones<textarea id="reFO" rows="3" maxlength="1000"></textarea></label>
+  <div><h3 class="reh3">Compromisos</h3>
+    <div id="reCL" class="tiplist"></div>
+    <div class="recomp admin-only"><input id="reCT" maxlength="150" placeholder="Ej.: Subir exámenes de altura vencidos" aria-label="Nuevo compromiso"><input id="reCF" type="date" aria-label="Plazo del compromiso"><button type="button" id="reCAdd">Agregar</button></div>
+    <p class="note admin-only" style="margin:6px 0 0">Cada compromiso queda como tarea en Prioridades. Quitarlo de aquí no borra la tarea.</p>
+  </div>
+  <p class="err" id="reErr" role="alert"></p>
+  <div class="row"><button type="button" class="mx-danger admin-only" id="reRm">Borrar</button><span style="flex:1"></span><button type="button" data-close>Cerrar</button><button class="pri admin-only" type="submit" id="reSave">Guardar</button></div>
+</form></dialog>
+
+<dialog id="dRI"><form id="fmRI">
+  <h2>Cargar programa de reuniones</h2>
+  <div id="riInfo"></div>
+  <div id="riSin"></div>
+  <label class="recheck" id="riMandL"><input type="checkbox" id="riMand"> <span id="riMandT"></span></label>
+  <p class="err" id="riErr" role="alert"></p>
+  <div class="row"><button type="button" data-close>Cancelar</button><button class="pri" type="submit" id="riOk">Cargar</button></div>
+</form></dialog>
+
 <dialog id="dH"><form id="fmH">
   <h2 id="dHt">Nuevo hallazgo</h2>
   <div class="two">
@@ -379,7 +439,7 @@
   <div class="row" style="justify-content:space-between;align-items:flex-start;margin:0">
     <div>
       <h2 id="pNombre" style="margin:0 0 4px"></h2>
-      <p class="sub">RUT <span id="pRut"></span> · Mandante <span id="pMandante"></span></p>
+      <p class="sub">RUT <span id="pRut"></span> · Mandante <span id="pMandante"></span><span id="pSede"></span></p>
       <p class="sub">Contacto: <span id="pContacto"></span> <span id="pCorreo"></span></p>
       <p class="sub">Acreditación: <b id="pAcred"></b></p>
     </div>
@@ -393,6 +453,7 @@
   <div class="row" style="justify-content:flex-start;margin:0 0 14px">
     <button type="button" id="pSeeAll">Ver todas en Actividades</button>
   </div>
+  <div id="pReu" style="margin:0 0 16px"></div>
   <h3 style="font-size:18px;margin:0 0 8px">Actividades realizadas</h3>
   <div id="pList" style="max-height:48vh;overflow:auto"></div>
 </div></dialog>
@@ -401,6 +462,7 @@
   <h2 id="dCt">Nuevo contratista</h2>
   <label>Razón social<input id="cN" required maxlength="120"></label>
   <div class="two"><label>RUT<input id="cR" maxlength="14" placeholder="76.123.456-7"></label><label>Empresa mandante<input id="cM" maxlength="80"></label></div>
+  <label>Sede<input id="cS" maxlength="80" placeholder="Ej.: Bodega Colina"></label>
   <div class="two"><label>Contacto<input id="cP" maxlength="80"></label><label>Correo<input id="cE" type="email" maxlength="120"></label></div>
   <label>Estado de acreditación<select id="cA"><option>En proceso</option><option>Acreditado</option><option>Con observaciones</option><option>Bloqueado</option></select></label>
   <p class="err" id="cErr" role="alert"></p>
@@ -442,5 +504,6 @@
 <script type="module" src="/js/cumplimiento.js"></script>
 <script type="module" src="/js/matriz.js"></script>
 <script type="module" src="/js/hallazgos.js"></script>
+<script type="module" src="/js/reuniones.js"></script>
 </body>
 </html>

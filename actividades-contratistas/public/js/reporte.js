@@ -7,6 +7,7 @@ import { jsPDF } from "https://cdn.jsdelivr.net/npm/jspdf@2.5.1/+esm";
 import { buildReport, computeAgregados } from "./reporte-engine.js";
 import { allConfigs, renderToImage } from "./charts.js";
 import { balance as historialBalance } from "./historial.js";
+import { datosInforme } from "./reuniones.js";
 
 const COL_C = "gv_contratistas";
 const COL_DT = "gv_doc_trab";
@@ -56,6 +57,7 @@ btn?.addEventListener("click", async () => {
       fecha: fechaLarga(),
       chartImages,
       historialRef,
+      reuniones: datosInforme(),
     });
     const hoy = new Date().toISOString().slice(0, 10);
     doc.save(`Informe Acreditacion Contratistas ${hoy}.pdf`);
