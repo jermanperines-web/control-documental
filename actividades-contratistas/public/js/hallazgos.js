@@ -151,6 +151,43 @@ $("fmHT").addEventListener("submit", async (e) => {
   } catch (err) { $("htErr").textContent = "No se pudo guardar: " + err.message; }
 });
 
+// ---------------- Ranking anual de hallazgos (Estadísticas) ----------------
+// Solo los registrados en "Nuevo hallazgo" (la auditoría en detalle), no los automáticos de
+// Tazki. Suma "cantidad" por tipo; a igual cantidad, primero el que afecta a más empresas.
+function renderTopHallazgos() {
+  const box = $("stTopH"), sel = $("stTopHYear");
+  const all = Object.values(H).filter((h) => h.fecha);
+  const cur = today().slice(0, 4);
+  const years = [...new Set([cur, ...all.map((h) => h.fecha.slice(0, 4))])].sort((a, b) => b.localeCompare(a));
+  const y = years.includes(sel.value) ? sel.value : cur;
+  sel.innerHTML = years.map((v) => `<option${v === y ? " selected" : ""}>${esc(v)}</option>`).join("");
+
+  const porTipo = {}; // tipo -> { label, n, emp: { contratista: cantidad } }
+  all.filter((h) => h.fecha.startsWith(y)).forEach((h) => {
+    const n = Number(h.cantidad) || 0;
+    if (!n) return;
+    const g = (porTipo[h.tipo] ||= { label: tipoNombre(h), n: 0, emp: {} });
+    g.n += n;
+    g.emp[h.contratista_id] = (g.emp[h.contratista_id] || 0) + n;
+  });
+  const nEmp = (g) => Object.keys(g.emp).length;
+  const rank = Object.values(porTipo).sort((a, b) => b.n - a.n || nEmp(b) - nEmp(a) || a.label.localeCompare(b.label));
+  if (!rank.length) {
+    box.innerHTML = `<p class="empty">No hay hallazgos registrados en ${esc(y)}. Regístralos con "+ Nuevo hallazgo" y aparecerán aquí.</p>`;
+    return;
+  }
+  const total = rank.reduce((s, g) => s + g.n, 0), top = rank.slice(0, TOP), max = top[0].n;
+  const empresas = new Set(rank.flatMap((g) => Object.keys(g.emp))).size;
+  const pl = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+  box.innerHTML = top.map((g, i) => {
+    const det = Object.entries(g.emp).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, n]) => `${empNombre(id)} (${n})`).join(", ");
+    const mas = nEmp(g) > 5 ? ` y ${nEmp(g) - 5} más` : "";
+    return `<div class="srow wide hzrank" tabindex="0" data-tip="${esc(`${g.label}: ${g.n} de ${total} (${Math.round((g.n / total) * 100)}%). ${det}${mas}`)}">
+<span class="sl">${i + 1}. ${esc(g.label)} <small>(${pl(nEmp(g), "empresa", "empresas")})</small></span><span class="strack"><i style="width:${(g.n / max) * 100}%;background:var(--v1)"></i></span><span class="sv">${g.n}</span></div>`;
+  }).join("")
+    + `<p class="empty" style="margin:10px 0 0">${pl(total, "hallazgo registrado", "hallazgos registrados")} en ${pl(empresas, "empresa", "empresas")} durante ${esc(y)}.${rank.length > TOP ? ` Se muestran los ${TOP} primeros de ${rank.length} tipos.` : ""} Solo cuenta lo que registras en Hallazgos, no los datos automáticos de Tazki.</p>`;
+}
+
 // ---------------- Matriz de auditoría (Estadísticas) ----------------
 function heat(v, max, tip, sinDato = false) {
   if (v == null) return sinDato ? `<td class="hz na" data-tip="${esc(tip)}: sin datos guardados">—</td>` : `<td class="hz na"></td>`;
@@ -264,12 +301,14 @@ function renderAll() {
   renderList();
   if ($("dH").open) fillForm();
   if ($("dHT").open) renderTipos();
+  renderTopHallazgos();
   renderMatriz();
 }
 
 // ---------------- Eventos ----------------
 ["hzFC", "hzFT", "hzFD", "hzFH"].forEach((id) => $(id).addEventListener("change", renderList));
 $("hzFClear").onclick = () => { $("hzFD").value = ""; $("hzFH").value = ""; renderList(); };
+$("stTopHYear").addEventListener("change", renderTopHallazgos);
 $("stHallYear").addEventListener("change", renderMatriz);
 $("stHallTipo").addEventListener("change", renderMatriz);
 $("hT").addEventListener("change", renderCriterio);

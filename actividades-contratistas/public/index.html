@@ -108,6 +108,21 @@
 
   <section id="vE" hidden>
     <div class="stats">
+      <h2 class="sthead">Auditoría documental</h2>
+      <div class="card" style="grid-column:1/-1">
+        <h3>Hallazgos que más se repiten en el año
+          <select id="stTopHYear" aria-label="Año" style="min-height:32px;margin-inline-start:8px"></select>
+        </h3>
+        <div id="stTopH"></div>
+      </div>
+      <div class="card" style="grid-column:1/-1">
+        <h3>Matriz de auditoría documental: recurrencia de hallazgos por empresa
+          <select id="stHallYear" aria-label="Año" style="min-height:32px;margin-inline-start:8px"></select>
+          <select id="stHallTipo" aria-label="Hallazgo" style="min-height:32px;margin-inline-start:6px"><option value="">Todos los hallazgos</option></select>
+        </h3>
+        <div id="stHall"></div>
+      </div>
+      <h2 class="sthead">Actividades</h2>
       <div class="card"><h3>Actividades por tipo</h3><div id="stTipo"></div></div>
       <div class="card"><h3>Actividades por estado</h3><div id="stEstado"></div></div>
       <div class="card"><h3>Contratistas con más actividades</h3><div id="stTop"></div></div>
@@ -123,13 +138,6 @@
       <div class="card" style="grid-column:1/-1">
         <h3>Documentos generados (ranking)</h3>
         <div id="stDocs"></div>
-      </div>
-      <div class="card" style="grid-column:1/-1">
-        <h3>Matriz de auditoría documental: recurrencia de hallazgos por empresa
-          <select id="stHallYear" aria-label="Año" style="min-height:32px;margin-inline-start:8px"></select>
-          <select id="stHallTipo" aria-label="Hallazgo" style="min-height:32px;margin-inline-start:6px"><option value="">Todos los hallazgos</option></select>
-        </h3>
-        <div id="stHall"></div>
       </div>
     </div>
   </section>
