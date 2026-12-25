@@ -37,8 +37,10 @@ let editH = null, editT = null, verTodas = false, verTodasDs = false;
 const tipos = () => Object.values(HT).filter((t) => !t.meta).sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0) || a.nombre.localeCompare(b.nombre));
 const tipoNombre = (h) => ESTANDAR_POR_ID[h.tipo]?.nombre || HT[h.tipo]?.nombre || h.tipo_nombre || "Hallazgo";
 const opciones = (ts, pre = "") => ts.map((t) => `<option value="${pre}${t._id}">${esc(t.nombre)}</option>`).join("");
+const DS44_IDS = new Set(DS44.map((c) => c._id));
+const conNorma = (ts) => ts.map((c) => (DS44_IDS.has(c._id) ? { ...c, nombre: `${c.nombre} (DS 44)` } : c));
 const opcionesEstandar = (pre = "") => ESTANDAR_CATEGORIAS.map((cat) =>
-  `<optgroup label="Estándar: ${esc(cat)}">${opciones(ESTANDAR.filter((c) => c.categoria === cat), pre)}</optgroup>`).join("");
+  `<optgroup label="Estándar: ${esc(cat)}">${opciones(conNorma(ESTANDAR.filter((c) => c.categoria === cat)), pre)}</optgroup>`).join("");
 const empNombre = (id) => C[id]?.nombre || "Sin contratista";
 
 let toastTimer;
@@ -227,7 +229,9 @@ function renderDs44() {
   const todas = Object.values(C).map((c) => ({ nombre: c.nombre, ...evaluarDs44(c._id, porEmpresa[c._id] || [], desde, soloManual) }));
   const rows = todas.filter((e) => e.aplican).sort((a, b) => b.fallas.length - a.fallas.length || a.nombre.localeCompare(b.nombre));
   if (!rows.length) {
-    box.innerHTML = `<p class="empty">${soloManual ? "No has registrado hallazgos del DS 44 en los últimos 12 meses." : "Aún no hay datos. Importa los Excel en Doc. Trabajadores / Doc. Empresa o registra hallazgos."}</p>`;
+    const otros = Object.values(H).filter((h) => h.fecha >= desde && !DS44_IDS.has(h.tipo)).length;
+    box.innerHTML = `<p class="empty">${soloManual
+      ? `No has registrado hallazgos del DS 44 en los últimos 12 meses.${otros ? ` Tienes ${otros} de otros criterios, que no cuentan aquí: míralos en el ranking y en la matriz.` : ""} Para que una empresa aparezca, usa "+ Nuevo hallazgo" y elige un criterio marcado (DS 44): ${DS44.map((c) => c.codigo).join(", ")}.` : "Aún no hay datos. Importa los Excel en Doc. Trabajadores / Doc. Empresa o registra hallazgos."}</p>`;
     return;
   }
   const sinDatos = todas.length - rows.length;
