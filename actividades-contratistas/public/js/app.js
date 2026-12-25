@@ -2,6 +2,7 @@ import {
   auth, db, onAuthStateChanged, signOut,
   collection, onSnapshot, fbSave, fbDelete, newId,
 } from "/js/firebase-init.js";
+import { onReuniones, reuniones, reunionesDe, borrarReunionesDe } from "/js/reuniones-datos.js";
 import { donut, lollipop, lineChart, gauge, bullets, treemap, initTooltips } from "/js/statcharts.js";
 
 const COL_C = "gv_contratistas";
@@ -510,7 +511,7 @@ function openC(c) {
   editC = c || null;
   $("cErr").textContent = "";
   $("dCt").textContent = c ? "Editar contratista" : "Nuevo contratista";
-  $("cN").value = c?.nombre || ""; $("cR").value = c?.rut || ""; $("cM").value = c?.mandante || "";
+  $("cN").value = c?.nombre || ""; $("cR").value = c?.rut || ""; $("cM").value = c?.mandante || ""; $("cS").value = c?.sede || "";
   $("cP").value = c?.contacto || ""; $("cE").value = c?.correo || ""; $("cA").value = c?.acreditacion || "En proceso";
   $("dC").showModal(); $("cN").focus();
 }
@@ -521,6 +522,7 @@ function openP(c) {
   $("pNombre").textContent = c.nombre;
   $("pRut").textContent = c.rut || "—";
   $("pMandante").textContent = c.mandante || "—";
+  $("pSede").textContent = c.sede ? ` · Sede ${c.sede}` : "";
   $("pContacto").textContent = c.contacto || "—";
   $("pCorreo").textContent = c.correo || "";
   $("pAcred").textContent = c.acreditacion || "—";
@@ -540,6 +542,7 @@ function openP(c) {
         .join("")}</tbody></table>`
     : `<p class="sub">Aún no hay actividades registradas para este contratista.</p>`;
   $("dP").showModal();
+  document.dispatchEvent(new CustomEvent("perfil:abierto", { detail: c._id }));
 }
 
 function finFor(estado, fechaFinActual, fecha) {
@@ -566,7 +569,7 @@ $("fmC").addEventListener("submit", async (e) => {
   if (!nombre) { $("cErr").textContent = "Falta la razón social."; return; }
   const id = editC?._id || newId(COL_C);
   try {
-    await fbSave(COL_C, id, { nombre, rut: $("cR").value.trim(), mandante: $("cM").value.trim(), contacto: $("cP").value.trim(), correo: $("cE").value.trim(), acreditacion: $("cA").value });
+    await fbSave(COL_C, id, { nombre, rut: $("cR").value.trim(), mandante: $("cM").value.trim(), sede: $("cS").value.trim(), contacto: $("cP").value.trim(), correo: $("cE").value.trim(), acreditacion: $("cA").value });
     $("dC").close();
     flash(editC ? "Contratista actualizado" : "Contratista agregado");
   } catch (err) { $("cErr").textContent = "No se pudo guardar: " + err.message; }
@@ -581,22 +584,23 @@ $("pSeeAll").onclick = () => { $("dP").close(); tab("a"); $("fC").value = profil
 
 const marca = (id, on) => { if (on) $(id).setAttribute("aria-current", "page"); else $(id).removeAttribute("aria-current"); };
 function tab(v) {
-  const m = { o: ["tO", "vO"], a: ["tA", "vA"], c: ["tC", "vC"], h: ["tH", "vH"], e: ["tE", "vE"], r: ["tR", "vR"], dt: ["tDT", "vDT"], de: ["tDE", "vDE"], i: ["tI", "vI"], m: ["tM", "vM"] };
+  const m = { o: ["tO", "vO"], a: ["tA", "vA"], c: ["tC", "vC"], re: ["tRe", "vRe"], h: ["tH", "vH"], e: ["tE", "vE"], r: ["tR", "vR"], dt: ["tDT", "vDT"], de: ["tDE", "vDE"], i: ["tI", "vI"], m: ["tM", "vM"] };
   for (const k in m) { marca(m[k][0], k === v); $(m[k][1]).hidden = k !== v; }
   const enDoc = ["dt", "de", "i"].includes(v), enRep = ["r", "e"].includes(v);
   marca("gD", enDoc); marca("gR", enRep);
   $("sD").hidden = !enDoc; $("sR").hidden = !enRep;
   const act = document.querySelector(".menu [aria-current]"), menu = act.parentElement;
   menu.scrollLeft = act.offsetLeft - menu.offsetLeft - 16;
-  try { history.replaceState(null, "", "#" + ({ o: "inicio", a: "actividades", c: "contratistas", h: "hallazgos", e: "estadisticas", r: "reporte", dt: "doc-trabajadores", de: "doc-empresa", i: "indicadores", m: "matriz" }[v])); } catch (e) {}
+  try { history.replaceState(null, "", "#" + ({ o: "inicio", a: "actividades", c: "contratistas", re: "reuniones", h: "hallazgos", e: "estadisticas", r: "reporte", dt: "doc-trabajadores", de: "doc-empresa", i: "indicadores", m: "matriz" }[v])); } catch (e) {}
   if (v === "r") renderR();
   if (v === "e") renderStats();
   if (v === "i") document.dispatchEvent(new CustomEvent("tab:indicadores"));
   if (v === "dt" || v === "de") document.dispatchEvent(new CustomEvent("tab:doc-shown", { detail: v }));
+  if (v === "re") document.dispatchEvent(new CustomEvent("tab:reuniones"));
   if (v === "m") document.dispatchEvent(new CustomEvent("tab:matriz"));
 }
 $("tO").onclick = () => tab("o"); $("gD").onclick = () => tab("dt"); $("gR").onclick = () => tab("r");
-$("tA").onclick = () => tab("a"); $("tC").onclick = () => tab("c"); $("tH").onclick = () => tab("h"); $("tE").onclick = () => tab("e"); $("tR").onclick = () => tab("r");
+$("tA").onclick = () => tab("a"); $("tC").onclick = () => tab("c"); $("tRe").onclick = () => tab("re"); $("tH").onclick = () => tab("h"); $("tE").onclick = () => tab("e"); $("tR").onclick = () => tab("r");
 $("tDT").onclick = () => tab("dt"); $("tDE").onclick = () => tab("de"); $("tI").onclick = () => tab("i"); $("tM").onclick = () => tab("m");
 
 document.body.addEventListener("click", async (e) => {
@@ -616,8 +620,9 @@ document.body.addEventListener("click", async (e) => {
     if (!isAdmin) return;
     const n = Object.values(A).filter((a) => a.contratista_id === d.rmc).length;
     if (n) { flash(`No se puede borrar: tiene ${n} actividad${n > 1 ? "es" : ""} registrada${n > 1 ? "s" : ""}.`); return; }
-    if (!confirm("¿Borrar este contratista?")) return;
-    try { await fbDelete(COL_C, d.rmc); flash("Contratista borrado"); } catch (err) { flash("No se pudo borrar: " + err.message); }
+    const nr = reunionesDe(d.rmc).length;
+    if (!confirm(nr ? `¿Borrar este contratista y sus ${nr} reuniones de seguimiento? No se puede deshacer.` : "¿Borrar este contratista?")) return;
+    try { await fbDelete(COL_C, d.rmc); await borrarReunionesDe(d.rmc); flash("Contratista borrado"); } catch (err) { flash("No se pudo borrar: " + err.message); }
   }
 });
 
@@ -636,29 +641,41 @@ document.body.addEventListener("change", async (e) => {
 const monday = (s) => { const [y, m, d] = s.split("-").map(Number); const dt = new Date(y, m - 1, d); return addDays(s, -((dt.getDay() + 6) % 7)); };
 let wk = monday(today());
 let rText = "";
+// Las reuniones del programa entran al reporte como "Reunión de seguimiento", sin copiarlas a
+// Actividades. Si ese día ya hay una actividad de reunión con la misma empresa, no se repite.
+function reunionesComoActividades() {
+  const ya = new Set(Object.values(A).filter((a) => a.tipo === "reu").map((a) => `${a.contratista_id}|${a.fecha}`));
+  return reuniones().filter((r) => C[r.contratista_id] && r.estado !== "cancelada" && !ya.has(`${r.contratista_id}|${r.fecha}`)).map((r) => ({
+    tipo: "reu", contratista_id: r.contratista_id, descripcion: r.tema, fecha: r.fecha, detalle: r.modalidad === "Por confirmar" ? "" : r.modalidad,
+    notas: r.obs, estado: r.estado === "realizada" ? "Completada" : "Pendiente", fecha_fin: r.estado === "realizada" ? r.fecha : null,
+  }));
+}
+onReuniones(() => { if (!$("vR").hidden) renderR(); });
 const UNID = { rev: ["documento revisado", "documentos revisados"], cap: ["asistente", "asistentes"] };
 function renderR() {
   const ini = wk, fin = addDays(wk, 6), fri = addDays(wk, 4), nIni = addDays(wk, 7), nFin = addDays(wk, 13);
-  const all = Object.values(A), inW = (s) => s && s >= ini && s <= fin;
+  const all = [...Object.values(A), ...reunionesComoActividades()], inW = (s) => s && s >= ini && s <= fin;
+  // El tipo "reu" se pudo quitar de la lista; si hay reuniones, igual se muestran.
+  const tipos = TIPOS.some(([k]) => k === "reu") || !reuniones().length ? TIPOS : [...TIPOS, TIPOS_SEED.find(([k]) => k === "reu")];
   const done = all.filter((a) => a.estado === "Completada" && inW(a.fecha_fin || a.fecha));
   const prog = all.filter((a) => isOpen(a) && a.fecha && a.fecha <= fin && (a.estado !== "Pendiente" || inW(a.fecha) || a.fecha < ini));
   const plan = all.filter((a) => isOpen(a) && a.fecha >= nIni && a.fecha <= nFin);
   const cn = (a) => C[a.contratista_id]?.nombre || "Sin contratista";
   const rango = `${fmt(ini)} al ${fmt(fin)}`;
   $("rS").textContent = `Semana del ${rango} · se presenta el viernes ${fmt(fri)}`;
-  $("rK").innerHTML = TIPOS.map(([k, n]) => {
+  $("rK").innerHTML = tipos.map(([k, n]) => {
     const x = done.filter((a) => a.tipo === k), u = UNID[k], tot = x.reduce((s, a) => s + (parseInt(a.detalle) || 0), 0);
     return `<div><b>${x.length}</b><span>${esc(n)}</span>${u && tot ? `<small>${tot} ${tot === 1 ? u[0] : u[1]}</small>` : ""}</div>`;
   }).join("");
   const item = (a) => `<li><b>${esc(cn(a))}</b> · ${esc(a.descripcion)}<small>${esc(fmt(a.fecha_fin || a.fecha))}${a.detalle ? " · " + esc(tipoDet(a.tipo)) + ": " + esc(a.detalle) : ""}${a.estado !== "Completada" ? " · " + esc(a.estado) + (isLate(a) ? " (vencida)" : "") : ""}${a.notas ? " · " + esc(a.notas) : ""}</small></li>`;
-  const byT = (list) => TIPOS.map(([k, n]) => { const x = list.filter((a) => a.tipo === k); return x.length ? `<h4>${esc(n)} (${x.length})</h4><ul>${x.map(item).join("")}</ul>` : ""; }).join("");
+  const byT = (list) => tipos.map(([k, n]) => { const x = list.filter((a) => a.tipo === k); return x.length ? `<h4>${esc(n)} (${x.length})</h4><ul>${x.map(item).join("")}</ul>` : ""; }).join("");
   const sort = (l) => [...l].sort((a, b) => (a.fecha_fin || a.fecha || "").localeCompare(b.fecha_fin || b.fecha || ""));
   $("rB").innerHTML = `<div class="rsec"><h3>Realizado en la semana</h3>${done.length ? byT(sort(done)) : '<p class="sub">No hay actividades completadas esta semana.</p>'}
   <h3>En curso, con observaciones o pendientes</h3>${prog.length ? byT(sort(prog)) : '<p class="sub">Nada pendiente.</p>'}
   <h3>Planificado para la próxima semana (${esc(fmt(nIni))} al ${esc(fmt(nFin))})</h3>${plan.length ? byT(sort(plan)) : '<p class="sub">Sin actividades programadas.</p>'}</div>`;
   const tl = (a) => `  - ${cn(a)}: ${a.descripcion}${a.detalle ? ` (${tipoDet(a.tipo)}: ${a.detalle})` : ""}${a.estado !== "Completada" ? ` [${a.estado}${isLate(a) ? ", vencida" : ""}]` : ""}${a.notas ? `. ${a.notas}` : ""}`;
-  const tt = (list) => TIPOS.map(([k, n]) => { const xs = list.filter((a) => a.tipo === k); return xs.length ? `${n} (${xs.length})\n${xs.map(tl).join("\n")}` : ""; }).filter(Boolean).join("\n") || "  Sin registros.";
-  rText = `REPORTE DE GESTIÓN SEMANAL\nSemana del ${rango}\n\nRESUMEN\n${TIPOS.map(([k, n]) => { const x = done.filter((a) => a.tipo === k), u = UNID[k], tot = x.reduce((s, a) => s + (parseInt(a.detalle) || 0), 0); return `- ${n}: ${x.length}${u && tot ? ` (${tot} ${tot === 1 ? u[0] : u[1]})` : ""}`; }).join("\n")}\n\nREALIZADO EN LA SEMANA\n${tt(sort(done))}\n\nEN CURSO / PENDIENTE\n${tt(sort(prog))}\n\nPLANIFICADO PRÓXIMA SEMANA\n${tt(sort(plan))}\n`;
+  const tt = (list) => tipos.map(([k, n]) => { const xs = list.filter((a) => a.tipo === k); return xs.length ? `${n} (${xs.length})\n${xs.map(tl).join("\n")}` : ""; }).filter(Boolean).join("\n") || "  Sin registros.";
+  rText = `REPORTE DE GESTIÓN SEMANAL\nSemana del ${rango}\n\nRESUMEN\n${tipos.map(([k, n]) => { const x = done.filter((a) => a.tipo === k), u = UNID[k], tot = x.reduce((s, a) => s + (parseInt(a.detalle) || 0), 0); return `- ${n}: ${x.length}${u && tot ? ` (${tot} ${tot === 1 ? u[0] : u[1]})` : ""}`; }).join("\n")}\n\nREALIZADO EN LA SEMANA\n${tt(sort(done))}\n\nEN CURSO / PENDIENTE\n${tt(sort(prog))}\n\nPLANIFICADO PRÓXIMA SEMANA\n${tt(sort(plan))}\n`;
 }
 $("rPrev").onclick = () => { wk = addDays(wk, -7); renderR(); };
 $("rNext").onclick = () => { wk = addDays(wk, 7); renderR(); };
@@ -679,6 +696,7 @@ else if (location.hash === "#doc-empresa") tab("de");
 else if (location.hash === "#indicadores") tab("i");
 else if (location.hash === "#matriz") tab("m");
 else if (location.hash === "#hallazgos") tab("h");
+else if (location.hash === "#reuniones") tab("re");
 else if (location.hash === "#actividades") tab("a");
 
 onAuthStateChanged(auth, async (user) => {
