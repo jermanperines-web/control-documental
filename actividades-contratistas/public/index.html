@@ -292,6 +292,7 @@
     <label>Contratista<select id="hC" required></select></label>
     <label>Hallazgo<span class="tiporow"><select id="hT" required></select><button type="button" id="hTGear" class="admin-only gearbtn" title="Agregar, editar o quitar hallazgos de la lista" aria-label="Gestionar lista de hallazgos">⚙️</button></span></label>
   </div>
+  <p class="sub" id="hCrit" aria-live="polite" style="margin:0" hidden></p>
   <div class="two"><label>Fecha<input id="hF" type="date" required></label><label>Cantidad (veces que se encontró)<input id="hQ" type="number" min="1" step="1" value="1" required></label></div>
   <label>Observación<textarea id="hO" rows="3" maxlength="1000" placeholder="Ej.: 4 registros de IRL sin firma del trabajador"></textarea></label>
   <p class="err" id="hErr" role="alert"></p>
@@ -301,7 +302,7 @@
 <dialog id="dHT">
   <div style="padding:22px">
     <h2 style="margin:0 0 4px">Lista de hallazgos</h2>
-    <p class="sub" style="margin:0 0 14px">Agrega, edita o quita los hallazgos que aparecen en "Nuevo hallazgo". Quitar uno no borra los registros que ya lo usan.</p>
+    <p class="sub" style="margin:0 0 14px">Agrega, edita o quita tus propios hallazgos de "Nuevo hallazgo". Los 33 criterios del estándar de auditoría son fijos y no se editan aquí. Quitar uno no borra los registros que ya lo usan.</p>
     <div id="htList" class="tiplist"></div>
     <form id="fmHT" style="margin-top:14px;padding:0">
       <label>Nombre del hallazgo<input id="htN" required maxlength="100" placeholder="Ej.: Firmas faltantes en registros"></label>

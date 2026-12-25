@@ -6,6 +6,8 @@
 //       fecha "YYYY-MM-DD", cantidad (número), obs }
 // - gv_hallazgo_tipos: la lista de hallazgos que el admin define (botón ⚙️ del formulario).
 //   Se siembra una sola vez (doc "_meta") para que borrar todo no la vuelva a llenar.
+// - Los 33 criterios del estándar de auditoría (estandar.js) son opciones fijas que se ofrecen
+//   junto a esa lista; un hallazgo que usa uno guarda tipo = "std_E01", etc.
 // La matriz además suma, por empresa, los hallazgos AUTOMÁTICOS que salen de Doc. Trabajadores
 // / Doc. Empresa (documentos vencidos, rechazados y faltantes): historial.js guarda una "foto"
 // diaria en gv_doc_historial con empresas[id].hall; cada mes usa la última foto de ese mes
@@ -14,6 +16,7 @@
 import { auth, db, onAuthStateChanged, collection, onSnapshot, fbSave, fbDelete, newId } from "/js/firebase-init.js";
 import * as HIST from "./historial.js";
 import { HALLAZGOS as AUTO } from "./reporte-engine.js";
+import { ESTANDAR, ESTANDAR_POR_ID, ESTANDAR_CATEGORIAS } from "./estandar.js";
 
 const COL_C = "gv_contratistas", COL_H = "gv_hallazgos", COL_HT = "gv_hallazgo_tipos";
 const ADMIN_EMAIL = "jermanperines@gmail.com";
@@ -32,7 +35,10 @@ let isAdmin = false, C = {}, H = {}, HT = {};
 let editH = null, editT = null, verTodas = false;
 
 const tipos = () => Object.values(HT).filter((t) => !t.meta).sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0) || a.nombre.localeCompare(b.nombre));
-const tipoNombre = (h) => HT[h.tipo]?.nombre || h.tipo_nombre || "Hallazgo";
+const tipoNombre = (h) => ESTANDAR_POR_ID[h.tipo]?.nombre || HT[h.tipo]?.nombre || h.tipo_nombre || "Hallazgo";
+const opciones = (ts, pre = "") => ts.map((t) => `<option value="${pre}${t._id}">${esc(t.nombre)}</option>`).join("");
+const opcionesEstandar = (pre = "") => ESTANDAR_CATEGORIAS.map((cat) =>
+  `<optgroup label="Estándar: ${esc(cat)}">${opciones(ESTANDAR.filter((c) => c.categoria === cat), pre)}</optgroup>`).join("");
 const empNombre = (id) => C[id]?.nombre || "Sin contratista";
 
 let toastTimer;
@@ -48,7 +54,7 @@ function fillFilters() {
   const cs = Object.values(C).sort((a, b) => a.nombre.localeCompare(b.nombre));
   const keep = (sel, html) => { const v = sel.value; sel.innerHTML = html; sel.value = [...sel.options].some((o) => o.value === v) ? v : ""; };
   keep($("hzFC"), `<option value="">Todos los contratistas</option>` + cs.map((c) => `<option value="${c._id}">${esc(c.nombre)}</option>`).join(""));
-  keep($("hzFT"), `<option value="">Todos los hallazgos</option>` + tipos().map((t) => `<option value="${t._id}">${esc(t.nombre)}</option>`).join(""));
+  keep($("hzFT"), `<option value="">Todos los hallazgos</option>` + opcionesEstandar() + `<optgroup label="Tu lista">${opciones(tipos())}</optgroup>`);
 }
 
 function renderList() {
@@ -77,10 +83,16 @@ function fillForm() {
   const cs = Object.values(C).sort((a, b) => a.nombre.localeCompare(b.nombre));
   const vc = $("hC").value, vt = $("hT").value;
   $("hC").innerHTML = `<option value="">Elige un contratista…</option>` + cs.map((c) => `<option value="${c._id}">${esc(c.nombre)}</option>`).join("");
-  const ts = tipos();
-  $("hT").innerHTML = `<option value="">Elige un hallazgo…</option>` + ts.map((t) => `<option value="${t._id}">${esc(t.nombre)}</option>`).join("")
-    + (editH && editH.tipo && !HT[editH.tipo] ? `<option value="${esc(editH.tipo)}">${esc(editH.tipo_nombre || editH.tipo)} (quitado de la lista)</option>` : "");
+  $("hT").innerHTML = `<option value="">Elige un hallazgo…</option>` + opcionesEstandar() + `<optgroup label="Tu lista">${opciones(tipos())}</optgroup>`
+    + (editH && editH.tipo && !HT[editH.tipo] && !ESTANDAR_POR_ID[editH.tipo] ? `<option value="${esc(editH.tipo)}">${esc(editH.tipo_nombre || editH.tipo)} (quitado de la lista)</option>` : "");
   $("hC").value = vc; $("hT").value = vt;
+  renderCriterio();
+}
+// Ayuda bajo el formulario: qué evidencia pide el criterio elegido y su normativa.
+function renderCriterio() {
+  const c = ESTANDAR_POR_ID[$("hT").value], box = $("hCrit");
+  box.hidden = !c;
+  box.textContent = c ? `Evidencia esperada: ${c.evidencia}.${c.normativa ? ` Normativa: ${c.normativa}.` : ""}` : "";
 }
 function openH(h = null, contratistaId = "") {
   if (!isAdmin) return;
@@ -90,6 +102,7 @@ function openH(h = null, contratistaId = "") {
   fillForm();
   $("hC").value = h?.contratista_id || contratistaId || "";
   $("hT").value = h?.tipo || "";
+  renderCriterio();
   $("hF").value = h?.fecha || today();
   $("hQ").value = h ? Number(h.cantidad) || 1 : 1;
   $("hO").value = h?.obs || "";
@@ -103,7 +116,7 @@ $("fmH").addEventListener("submit", async (e) => {
   if (!(cantidad >= 1)) { $("hErr").textContent = "La cantidad debe ser 1 o más."; return; }
   const id = editH?._id || newId(COL_H);
   try {
-    await fbSave(COL_H, id, { contratista_id, tipo, tipo_nombre: HT[tipo]?.nombre || editH?.tipo_nombre || "", fecha, cantidad, obs: $("hO").value.trim() });
+    await fbSave(COL_H, id, { contratista_id, tipo, tipo_nombre: ESTANDAR_POR_ID[tipo]?.nombre || HT[tipo]?.nombre || editH?.tipo_nombre || "", fecha, cantidad, obs: $("hO").value.trim() });
     $("dH").close();
     flash(editH ? "Hallazgo actualizado" : "Hallazgo registrado");
   } catch (err) { $("hErr").textContent = "No se pudo guardar: " + err.message; }
@@ -181,7 +194,7 @@ function renderMatriz() {
   const cierres = cierresAuto();
   const tv = selT.value;
   selT.innerHTML = `<option value="">Todos los hallazgos</option><optgroup label="Automáticos (Doc. Trabajadores / Empresa)">${AUTO.map(([k, , l]) => `<option value="a:${k}">${esc(l)}</option>`).join("")}</optgroup>`
-    + `<optgroup label="Registrados por ti">${tipos().map((t) => `<option value="m:${t._id}">${esc(t.nombre)}</option>`).join("")}</optgroup>`;
+    + opcionesEstandar("m:") + `<optgroup label="Tu lista">${opciones(tipos(), "m:")}</optgroup>`;
   selT.value = [...selT.options].some((o) => o.value === tv) ? tv : "";
   const ft = selT.value, fKind = ft.slice(0, 1), fId = ft.slice(2);
 
@@ -259,6 +272,7 @@ function renderAll() {
 $("hzFClear").onclick = () => { $("hzFD").value = ""; $("hzFH").value = ""; renderList(); };
 $("stHallYear").addEventListener("change", renderMatriz);
 $("stHallTipo").addEventListener("change", renderMatriz);
+$("hT").addEventListener("change", renderCriterio);
 $("bNewH").onclick = () => openH();
 HIST.onUpdate(() => renderMatriz());
 
