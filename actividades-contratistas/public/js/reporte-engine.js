@@ -327,6 +327,7 @@ function drawTable(doc, { y, head, rows, colWidths, rowFills = [], fontSize = 8,
 
     if (y + rowH > FOOT_Y - 6) {
       y = addPage(doc);
+      doc.setFontSize(fontSize); // el encabezado de página usa otro tamaño
       y = drawHead(y);
     }
     const fill = rowFills[ri] || (ri % 2 ? COLORS.zebra : [255, 255, 255]);
@@ -502,7 +503,7 @@ export function buildReport({ jsPDFCtor, contratistas, docTrab, docEmp, fecha, c
 
   // ---- reuniones de seguimiento (si ya hay un programa cargado) ----
   if (reuniones) {
-    const { hoy, meses, empresas } = reuniones, suma = (list, k) => list.reduce((s, x) => s + x[k], 0);
+    const { hoy, meses, empresas, ranking } = reuniones, suma = (list, k) => list.reduce((s, x) => s + x[k], 0);
     const f = (s) => (s ? s.split("-").reverse().join("-") : "-");
     const cols = ["programada", "realizada", "cancelada", "reagendada", "total"];
     const hasta = meses.filter((m) => m.mes <= hoy.slice(0, 7));
@@ -515,6 +516,17 @@ export function buildReport({ jsPDFCtor, contratistas, docTrab, docEmp, fecha, c
       rows: [...hasta.map((m) => [m.nombre, ...cols.map((k) => m[k])]), ["Total", ...cols.map((k) => suma(hasta, k))]],
       colWidths: [47, 27, 27, 27, 27, 27],
     });
+    const RK = "Empresas con más actividad en reuniones";
+    if (ranking.length) {
+      y = drawTable(doc, {
+        y: y + 3, title: RK,
+        head: ["N.º", "Contratista", "Realizadas", "Canceladas", "Reagendadas", "Total"],
+        rows: ranking.map((x, i) => [i + 1, x.c.nombre, x.realizada, x.cancelada, x.reagendada, x.n]),
+        colWidths: [12, 70, 25, 25, 25, 25],
+      });
+      y = parrafo(doc, y, "Cada reunión cuenta una vez, según su estado actual. Las programadas no suman.", { size: 8 });
+    } else y = parrafo(doc, y + 3, `${RK}: aún no hay reuniones con resultado registrado.`);
+    if (y > FOOT_Y - 35) y = addPage(doc); // que el título no quede solo al pie
     y = drawTable(doc, {
       y: y + 3, title: "Seguimiento por empresa",
       head: ["Contratista", "Realiz.", "Reag.", "Cancel.", "Asist.", "Próxima", "Docs. vencidos", "Docs. pend.", "Hallazgos abiertos", "Comprom. abiertos", "Alerta"],
