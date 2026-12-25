@@ -26,6 +26,12 @@ main{padding:26px max(4vw,16px) 56px}
 .saludo{background:var(--fill);color:#fff;border-radius:28px;padding:28px clamp(20px,3vw,40px);display:flex;gap:20px 32px;align-items:center;justify-content:space-between}
 .saludo h2{font-size:clamp(30px,3.6vw,40px)}
 .saludo p{font-size:19px;line-height:1.45;margin:10px 0 0;max-width:34em}
+.reloj{display:flex;gap:14px;align-items:center;margin-bottom:16px}
+.reloj svg{width:84px;height:84px;flex:none}
+.reloj b{display:block;font-size:34px;line-height:1.1;font-weight:900;font-variant-numeric:tabular-nums}
+.reloj small{display:block;font-size:16px}
+.reloj small::first-letter{text-transform:uppercase}
+.saludo .frase{margin-top:6px;color:var(--sun);font-weight:700}
 .saludo .pri{min-height:50px;font-size:17px;padding:0 22px;margin-top:18px}
 .saludo .casco{flex:0 1 250px}
 .atajos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:22px 0 28px}
