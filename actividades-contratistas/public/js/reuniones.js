@@ -10,7 +10,7 @@ import * as HIST from "./historial.js";
 import * as D from "./reuniones-datos.js";
 import {
   ESTADOS, ESTADO_N, ESTADO_COLOR, POR_CONFIRMAR, TEMA, FERIADOS, porHacer, sinRegistrar, porFecha, aplicarCambio,
-  documentosDe, hallazgosAbiertos, seguimiento, resumenMensual, leerPrograma, programarEmpresa,
+  documentosDe, hallazgosAbiertos, seguimiento, rankingActividad, resumenMensual, leerPrograma, programarEmpresa,
 } from "./reuniones-engine.js";
 import { donut, initTooltips } from "./statcharts.js";
 import { ESTANDAR_POR_ID } from "./estandar.js";
@@ -88,6 +88,9 @@ function renderKpis() {
     [n("cancelada"), "canceladas en total"],
   ].map(([v, t]) => `<div><b>${v}</b><span>${t}</span></div>`).join("")
     + `<div${sr ? ` class="alerta"` : ""}><b>${sr}</b><span>sin registrar</span>${sr ? `<button type="button" data-resinreg>Ver cuáles</button>` : ""}</div>`;
+  const rk = rankingActividad(contratistas(), all), lideres = rk.filter((x) => x.n === rk[0].n);
+  $("reTop").innerHTML = !rk.length ? `Empresa con más actividad: aún no hay reuniones con resultado anotado.`
+    : `Empresa con más actividad: <b>${esc(lideres[0].c.nombre)}</b>${lideres.length > 1 ? ` y ${lideres.length - 1} más, con ${pl(rk[0].n, "reunión", "reuniones")} cada una` : `, con ${pl(rk[0].n, "reunión", "reuniones")}`}. <button type="button" class="relink" data-rerank>Ver ranking</button>`;
 }
 
 // ---------------- Calendario (lunes a viernes) ----------------
@@ -146,10 +149,24 @@ async function sumarAlPrograma(id) {
   catch (err) { flash("No se pudo guardar: " + errTxt(err)); }
 }
 
-// ---------------- Resumen mensual ----------------
+// ---------------- Resumen: ranking de empresas y totales por mes ----------------
+const TOP = 10, ACTIVIDAD = ESTADOS.filter(([k]) => k !== "programada");
+let verTodas = false;
+function ranking(all) {
+  const rk = rankingActividad(contratistas(), all), max = rk[0]?.n || 1, sin = contratistas().length - rk.length;
+  const filas = (verTodas ? rk : rk.slice(0, TOP)).map((x, i) => {
+    const det = ACTIVIDAD.filter(([k]) => x[k]).map(([k, n]) => `${n}s ${x[k]}`).join(", ");
+    return `<div class="srow wide hzrank" tabindex="0" data-tip="${esc(`${x.c.nombre}: ${det}`)}"><span class="sl">${i + 1}. ${esc(x.c.nombre)}</span><span class="strack seg">${ACTIVIDAD.map(([k, , c]) => (x[k] ? `<i style="width:${(x[k] / max) * 100}%;background:${c}"></i>` : "")).join("")}</span><span class="sv">${x.n}</span></div>`;
+  }).join("");
+  return `<div class="card rerank"><h3>Empresas con más actividad en reuniones</h3>${!rk.length
+    ? `<p class="empty">Aún no hay reuniones con resultado anotado. En Programa, cambia el estado de cada una a Realizada, Reagendada o Cancelada y la empresa aparecerá aquí.</p>`
+    : `${filas}<div class="legend">${ACTIVIDAD.map(([, n, c]) => `<span><i style="background:${c}"></i>${n}s</span>`).join("")}</div>
+${rk.length > TOP ? `<button type="button" class="relink" data-retodas>${verTodas ? `Ver solo las ${TOP} primeras` : `Ver las ${rk.length} empresas`}</button>` : ""}
+<p class="note">Cuenta las reuniones realizadas, reagendadas y canceladas; las programadas no suman.${sin ? ` ${pl(sin, "empresa todavía no tiene", "empresas todavía no tienen")} actividad.` : ""}</p>`}</div>`;
+}
 function renderRes() {
   const all = activas(), meses = resumenMensual(all), max = Math.max(1, ...meses.map((m) => m.total));
-  $("reRes").innerHTML = `<div class="stats"><div class="card"><h3>Distribución total</h3>${donut(ESTADOS.map(([k, n, c]) => ({ label: n + "s", value: all.filter((r) => r.estado === k).length, color: c })), { centerLabel: "reuniones" })}</div>
+  $("reRes").innerHTML = `${ranking(all)}<div class="stats"><div class="card"><h3>Distribución total</h3>${donut(ESTADOS.map(([k, n, c]) => ({ label: n + "s", value: all.filter((r) => r.estado === k).length, color: c })), { centerLabel: "reuniones" })}</div>
 <div class="card"><h3>Reuniones por mes</h3>${meses.map((m) => `<div class="srow" tabindex="0" data-tip="${esc(`${mesN(m.mes)}: ${ESTADOS.map(([k, n]) => `${n} ${m[k]}`).join(", ")}`)}"><span class="sl">${mesN(m.mes)}</span><span class="strack seg">${ESTADOS.map(([k, , c]) => (m[k] ? `<i style="width:${(m[k] / max) * 100}%;background:${c}"></i>` : "")).join("")}</span><span class="sv">${m.total}</span></div>`).join("")}</div></div>
 <div class="retbl"><table class="stack"><thead><tr><th>Mes</th>${ESTADOS.map(([, n]) => `<th class="n">${n}s</th>`).join("")}<th class="n">Total</th></tr></thead><tbody>${meses.map((m) => `<tr><td>${mesN(m.mes)}</td>${ESTADOS.map(([k]) => `<td class="n">${m[k]}</td>`).join("")}<td class="n"><b>${m.total}</b></td></tr>`).join("")}</tbody></table></div>
 <p class="note">Este resumen también sale en el informe PDF (Documentos → Empresas).</p>`;
@@ -354,6 +371,8 @@ document.body.addEventListener("click", (e) => {
   if (d.reday) { calSel = d.reday; return renderCal(); }
   if (d.renew) return openR(null, { fecha: d.renew });
   if (d.resumar) return void sumarAlPrograma(d.resumar);
+  if ("rerank" in d) { setVista("resumen"); return $("reRes").scrollIntoView({ block: "start" }); }
+  if ("retodas" in d) { verTodas = !verTodas; return renderRes(); }
   if (d.recq) { comps.splice(Number(d.recq), 1); return renderComps(); }
   if ("resinreg" in d) {
     if ($("vRe").hidden) $("tRe").click();

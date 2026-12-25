@@ -340,7 +340,9 @@ dialog h2{font-size:26px}
 .resr button{min-height:36px;margin-inline-start:6px}
 .retbl{margin-bottom:12px}
 .relink{border:0;background:none;padding:0;text-align:start;border-radius:6px;color:var(--pri);font-weight:800}
-#reRes .stats{margin-bottom:18px}
+#reRes .stats,.rerank{margin-bottom:18px}
+.rerank{background:var(--card);border-radius:20px;padding:18px}.rerank h3{font-size:16px;margin:0 0 12px}.rerank .empty{color:var(--mute);font-size:14px;margin:0}
+.retop{margin:0 0 18px;font-size:15px}
 .rectx{background:var(--mist);border-radius:16px;padding:14px 16px;font-size:15px}.rectx:empty{display:none}
 .rectx h3,.reh3{font-size:17px;margin:0 0 6px}.rectx p{margin:4px 0}.rectx ul{margin:0;padding-inline-start:20px}
 .recomp{display:grid;grid-template-columns:minmax(0,1fr) 10.5em auto;gap:8px;margin-top:8px}

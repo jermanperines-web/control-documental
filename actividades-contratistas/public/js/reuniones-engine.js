@@ -101,6 +101,21 @@ export function seguimiento({ contratistas, reuniones, docTrab, docEmp, hallazgo
   }).sort((a, b) => b.alerta[2] - a.alerta[2] || (b.docs?.venc || 0) - (a.docs?.venc || 0) || a.c.nombre.localeCompare(b.c.nombre, "es"));
 }
 
+// ---------- ranking de actividad ----------
+// Actividad = reuniones con resultado anotado (realizada, reagendada o cancelada), cada una
+// contada una vez por su estado actual. Las programadas no cuentan: todas las empresas tienen
+// casi las mismas. Solo devuelve empresas con actividad, de más a menos.
+export function rankingActividad(contratistas, reuniones) {
+  const m = {};
+  reuniones.forEach((r) => {
+    if (r.estado === "programada") return;
+    const x = (m[r.contratista_id] ||= { realizada: 0, reagendada: 0, cancelada: 0, n: 0 });
+    x[r.estado]++; x.n++;
+  });
+  return contratistas.filter((c) => m[c._id]).map((c) => ({ c, ...m[c._id] }))
+    .sort((a, b) => b.n - a.n || b.realizada - a.realizada || a.c.nombre.localeCompare(b.c.nombre, "es"));
+}
+
 // ---------- resumen mensual ----------
 export function resumenMensual(reuniones) {
   const m = {};
