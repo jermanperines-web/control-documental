@@ -42,4 +42,14 @@ const CRITERIOS = [
 export const ESTANDAR = CRITERIOS.map(([codigo, criterio, categoria, normativa, evidencia]) =>
   ({ _id: "std_" + codigo, nombre: `${codigo} · ${criterio}`, categoria, normativa, evidencia }));
 export const ESTANDAR_POR_ID = Object.fromEntries(ESTANDAR.map((c) => [c._id, c]));
+// Criterios que el estándar asocia al DS 44, con la clave del mismo documento en Doc. Empresa /
+// Doc. Trabajadores (DOCS_EMP y DOCS_TRAB en reporte-engine.js).
+const DOC_DS44 = {
+  E05: "carta_riohs", E09: "matriz_riesgo", E10: "difusion_matriz", E11: "pts", E12: "difusion_pts",
+  T04: "irl", T05: "riohs", T06: "epp",
+};
+export const DS44 = ESTANDAR.filter((c) => c.normativa.startsWith("DS 44")).map((c) => {
+  const codigo = c._id.slice(4);
+  return { _id: c._id, codigo, nombre: c.nombre, doc: DOC_DS44[codigo], trabajador: codigo[0] === "T" };
+});
 export const ESTANDAR_CATEGORIAS = [...new Set(ESTANDAR.map((c) => c.categoria))];

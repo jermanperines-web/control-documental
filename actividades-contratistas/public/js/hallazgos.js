@@ -16,7 +16,7 @@
 import { auth, db, onAuthStateChanged, collection, onSnapshot, fbSave, fbDelete, newId } from "/js/firebase-init.js";
 import * as HIST from "./historial.js";
 import { HALLAZGOS as AUTO } from "./reporte-engine.js";
-import { ESTANDAR, ESTANDAR_POR_ID, ESTANDAR_CATEGORIAS } from "./estandar.js";
+import { ESTANDAR, ESTANDAR_POR_ID, ESTANDAR_CATEGORIAS, DS44 } from "./estandar.js";
 
 const COL_C = "gv_contratistas", COL_H = "gv_hallazgos", COL_HT = "gv_hallazgo_tipos";
 const ADMIN_EMAIL = "jermanperines@gmail.com";
@@ -32,7 +32,7 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.g
 const fmt = (s) => (s ? s.split("-").reverse().join("-") : "");
 
 let isAdmin = false, C = {}, H = {}, HT = {};
-let editH = null, editT = null, verTodas = false;
+let editH = null, editT = null, verTodas = false, verTodasDs = false;
 
 const tipos = () => Object.values(HT).filter((t) => !t.meta).sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0) || a.nombre.localeCompare(b.nombre));
 const tipoNombre = (h) => ESTANDAR_POR_ID[h.tipo]?.nombre || HT[h.tipo]?.nombre || h.tipo_nombre || "Hallazgo";
@@ -188,6 +188,64 @@ function renderTopHallazgos() {
     + `<p class="empty" style="margin:10px 0 0">${pl(total, "hallazgo registrado", "hallazgos registrados")} en ${pl(empresas, "empresa", "empresas")} durante ${esc(y)}.${rank.length > TOP ? ` Se muestran los ${TOP} primeros de ${rank.length} tipos.` : ""} Solo cuenta lo que registras en Hallazgos, no los datos automáticos de Tazki.</p>`;
 }
 
+// ---------------- Incumplimiento del DS 44 por empresa (Estadísticas) ----------------
+// Cuenta CRITERIOS incumplidos (de los que el estándar asocia al DS 44), no documentos: así un
+// criterio que falla en Tazki y también en la auditoría manual se cuenta una sola vez, y una
+// empresa con muchos trabajadores no queda peor solo por su tamaño. Un criterio falla si:
+//  - en Tazki el documento está vencido, rechazado o falta (en trabajadores: a uno o más), o
+//  - hay un hallazgo registrado a mano con ese criterio en los últimos 12 meses.
+const MALOS = AUTO.map((x) => x[1]);
+const SEMAFORO = [
+  { min: 3, label: "Crítico", rango: "3 o más criterios", color: "var(--red)" },
+  { min: 1, label: "Alerta", rango: "1 o 2 criterios", color: "var(--v4)" },
+  { min: 0, label: "Cumple", rango: "ninguno", color: "var(--g)" },
+];
+const nivel = (n) => SEMAFORO.find((s) => n >= s.min);
+
+function evaluarDs44(id, trabajadores, desde, soloManual) {
+  const fallas = [];
+  let aplican = 0;
+  DS44.forEach((c) => {
+    const manual = Object.values(H).some((h) => h.contratista_id === id && h.tipo === c._id && h.fecha >= desde && Number(h.cantidad) > 0);
+    const regs = soloManual ? [] : c.trabajador ? trabajadores : [HIST.DE[id]];
+    const estados = regs.map((r) => r?.docs?.[c.doc]).filter((v) => v && v !== "No aplica");
+    const malos = estados.filter((v) => MALOS.includes(v));
+    if (manual || estados.length) aplican++;
+    if (!manual && !malos.length) return;
+    const tz = !malos.length ? "" : c.trabajador ? `${malos.length} de ${estados.length} trabajadores` : malos[0].toLowerCase();
+    fallas.push({ codigo: c.codigo, det: `${c.nombre} (${[tz, manual && "en tu auditoría"].filter(Boolean).join("; ")})` });
+  });
+  return { aplican, fallas };
+}
+
+function renderDs44() {
+  const box = $("stDs44"), soloManual = $("stDs44Src").value === "m";
+  const d = new Date(); d.setFullYear(d.getFullYear() - 1);
+  const desde = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const porEmpresa = {};
+  Object.values(HIST.DT).forEach((t) => (porEmpresa[t.contratista_id] ||= []).push(t));
+  const todas = Object.values(C).map((c) => ({ nombre: c.nombre, ...evaluarDs44(c._id, porEmpresa[c._id] || [], desde, soloManual) }));
+  const rows = todas.filter((e) => e.aplican).sort((a, b) => b.fallas.length - a.fallas.length || a.nombre.localeCompare(b.nombre));
+  if (!rows.length) {
+    box.innerHTML = `<p class="empty">${soloManual ? "No has registrado hallazgos del DS 44 en los últimos 12 meses." : "Aún no hay datos. Importa los Excel en Doc. Trabajadores / Doc. Empresa o registra hallazgos."}</p>`;
+    return;
+  }
+  const sinDatos = todas.length - rows.length;
+  const niveles = soloManual ? SEMAFORO.filter((s) => s.min) : SEMAFORO; // sin hallazgo a mano no se sabe si cumple
+  const vis = verTodasDs ? rows : rows.slice(0, TOP);
+  box.innerHTML = `<div class="semaf">${niveles.map((s) => `<span><i style="background:${s.color}"></i><b>${rows.filter((e) => nivel(e.fallas.length) === s).length}</b> ${s.label} <small class="note">(${s.rango})</small></span>`).join("")}</div>`
+    + vis.map((e, i) => {
+      const n = e.fallas.length, s = nivel(n);
+      const tip = n ? `${e.nombre}: incumple ${e.fallas.map((f) => f.det).join(", ")}` : `${e.nombre}: cumple todos los criterios evaluados`;
+      return `<div class="srow wide hzrank" tabindex="0" data-tip="${esc(tip)}">
+<span class="sl">${i + 1}. ${esc(e.nombre)} <small>${s.label}</small>${n ? `<br><small>${e.fallas.map((f) => f.codigo).join(", ")}</small>` : ""}</span><span class="strack"><i style="width:${(n / DS44.length) * 100}%;background:${s.color}"></i></span><span class="sv">${n} <small>de ${soloManual ? DS44.length : e.aplican}</small></span></div>`;
+    }).join("")
+    + `<div class="hz-foot"><p class="empty">Criterios del DS 44 que incumple cada empresa: ${DS44.map((c) => c.codigo).join(", ")}. ${soloManual
+      ? "Solo hallazgos que registraste en los últimos 12 meses."
+      : "Un criterio falla si el documento está vencido, rechazado o falta en Tazki (basta un trabajador), o si lo registraste como hallazgo en los últimos 12 meses."}${sinDatos ? ` ${sinDatos} ${sinDatos === 1 ? "empresa" : "empresas"} sin ${soloManual ? "hallazgos registrados" : "datos"} no ${sinDatos === 1 ? "aparece" : "aparecen"}.` : ""}</p>
+  ${rows.length > TOP ? `<button type="button" data-dsmore>${verTodasDs ? `Ver solo las ${TOP} primeras` : `Ver las ${rows.length} empresas`}</button>` : ""}</div>`;
+}
+
 // ---------------- Matriz de auditoría (Estadísticas) ----------------
 function heat(v, max, tip, sinDato = false) {
   if (v == null) return sinDato ? `<td class="hz na" data-tip="${esc(tip)}: sin datos guardados">—</td>` : `<td class="hz na"></td>`;
@@ -302,22 +360,25 @@ function renderAll() {
   if ($("dH").open) fillForm();
   if ($("dHT").open) renderTipos();
   renderTopHallazgos();
+  renderDs44();
   renderMatriz();
 }
 
 // ---------------- Eventos ----------------
 ["hzFC", "hzFT", "hzFD", "hzFH"].forEach((id) => $(id).addEventListener("change", renderList));
 $("hzFClear").onclick = () => { $("hzFD").value = ""; $("hzFH").value = ""; renderList(); };
+$("stDs44Src").addEventListener("change", renderDs44);
 $("stTopHYear").addEventListener("change", renderTopHallazgos);
 $("stHallYear").addEventListener("change", renderMatriz);
 $("stHallTipo").addEventListener("change", renderMatriz);
 $("hT").addEventListener("change", renderCriterio);
 $("bNewH").onclick = () => openH();
-HIST.onUpdate(() => renderMatriz());
+HIST.onUpdate(() => { renderDs44(); renderMatriz(); });
 
 document.body.addEventListener("click", async (e) => {
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
   if ("hznew" in d) return openH();
+  if ("dsmore" in d) { verTodasDs = !verTodasDs; return renderDs44(); }
   if ("hzmore" in d) { verTodas = !verTodas; return renderMatriz(); }
   if (d.hzed) return openH(H[d.hzed]);
   if (d.hzrm) {
