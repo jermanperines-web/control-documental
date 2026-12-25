@@ -2,10 +2,11 @@
 // Fuente: "Estándar de auditoría contratistas.xlsx" de Jerman. Aparecen como opciones fijas en
 // "Nuevo hallazgo"; no se guardan en Firestore. Un hallazgo registrado con un criterio lleva
 // tipo = "std_<código>", así que el código de un criterio no debe cambiar.
+// E02 no traía normativa en el Excel; Jerman pidió contarlo como DS 44.
 // [código, criterio, categoría, normativa, evidencia esperada]
 const CRITERIOS = [
   ["E01", "Organigrama", "Documentación empresa", "", "Organigrama vigente de la empresa, acorde al proyecto"],
-  ["E02", "Política SST", "Documentación empresa", "", "Política de Seguridad y Salud en el Trabajo firmada por la gerencia"],
+  ["E02", "Política SST", "Documentación empresa", "DS 44", "Política de Seguridad y Salud en el Trabajo firmada por la gerencia"],
   ["E03", "Encargado de Prevención de Riesgos", "Documentación empresa", "", "Documento que designa al encargado de prevención de riesgos"],
   ["E04", "Nómina del personal del proyecto", "Documentación empresa", "", "Nómina actualizada de los trabajadores asignados al proyecto"],
   ["E05", "Carta de recepción del Reglamento Interno de Higiene y Seguridad", "Documentación empresa", "DS 44", "Carta legalizada en la Inspección del Trabajo y la SEREMI de Salud"],
@@ -45,7 +46,7 @@ export const ESTANDAR_POR_ID = Object.fromEntries(ESTANDAR.map((c) => [c._id, c]
 // Criterios que el estándar asocia al DS 44, con la clave del mismo documento en Doc. Empresa /
 // Doc. Trabajadores (DOCS_EMP y DOCS_TRAB en reporte-engine.js).
 const DOC_DS44 = {
-  E05: "carta_riohs", E09: "matriz_riesgo", E10: "difusion_matriz", E11: "pts", E12: "difusion_pts",
+  E02: "pol_sst", E05: "carta_riohs", E09: "matriz_riesgo", E10: "difusion_matriz", E11: "pts", E12: "difusion_pts",
   T04: "irl", T05: "riohs", T06: "epp",
 };
 export const DS44 = ESTANDAR.filter((c) => c.normativa.startsWith("DS 44")).map((c) => {
