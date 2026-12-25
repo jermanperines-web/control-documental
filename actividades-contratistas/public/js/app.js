@@ -2,7 +2,8 @@ import {
   auth, db, onAuthStateChanged, signOut,
   collection, onSnapshot, fbSave, fbDelete, newId,
 } from "/js/firebase-init.js";
-import { onReuniones, reuniones, reunionesDe, borrarReunionesDe } from "/js/reuniones-datos.js";
+import { onReuniones, reuniones, reunionesDe, borrarReunionesDe, guardarReuniones } from "/js/reuniones-datos.js";
+import { programarEmpresa } from "/js/reuniones-engine.js";
 import { donut, lollipop, lineChart, gauge, bullets, treemap, initTooltips } from "/js/statcharts.js";
 
 const COL_C = "gv_contratistas";
@@ -513,6 +514,10 @@ function openC(c) {
   $("dCt").textContent = c ? "Editar contratista" : "Nuevo contratista";
   $("cN").value = c?.nombre || ""; $("cR").value = c?.rut || ""; $("cM").value = c?.mandante || ""; $("cS").value = c?.sede || "";
   $("cP").value = c?.contacto || ""; $("cE").value = c?.correo || ""; $("cA").value = c?.acreditacion || "En proceso";
+  // Solo al crear: ofrece sumarlo al programa de reuniones, si hay uno con fechas futuras.
+  const rs = c ? [] : programarEmpresa("", reuniones(), today());
+  $("cReL").hidden = !rs.length; $("cRe").checked = rs.length > 0;
+  if (rs.length) $("cReT").textContent = `Sumar al programa de reuniones (${rs.length} ${rs.length === 1 ? "fecha" : "fechas"}, la primera el ${fmt(rs[0].fecha)})`;
   $("dC").showModal(); $("cN").focus();
 }
 
@@ -570,8 +575,16 @@ $("fmC").addEventListener("submit", async (e) => {
   const id = editC?._id || newId(COL_C);
   try {
     await fbSave(COL_C, id, { nombre, rut: $("cR").value.trim(), mandante: $("cM").value.trim(), sede: $("cS").value.trim(), contacto: $("cP").value.trim(), correo: $("cE").value.trim(), acreditacion: $("cA").value });
+    // La ficha ya quedó guardada: si fallan las reuniones se avisa, sin dejar el formulario
+    // abierto (guardar de nuevo crearía el contratista dos veces).
+    let msg = editC ? "Contratista actualizado" : "Contratista agregado";
+    if (!editC && !$("cReL").hidden && $("cRe").checked) {
+      const rs = programarEmpresa(id, reuniones(), today());
+      try { await guardarReuniones(rs); msg += ` con ${rs.length} ${rs.length === 1 ? "reunión" : "reuniones"}`; }
+      catch (e2) { msg += ", pero no se agendaron sus reuniones. Hazlo en Reuniones, Por empresa, con el botón Agendar."; }
+    }
     $("dC").close();
-    flash(editC ? "Contratista actualizado" : "Contratista agregado");
+    flash(msg);
   } catch (err) { $("cErr").textContent = "No se pudo guardar: " + err.message; }
 });
 
