@@ -398,7 +398,7 @@ HIST.onUpdate(renderAll);
 // Para el informe PDF (reporte.js): null si todavía no hay programa.
 export function datosInforme() {
   const rs = activas();
-  return rs.length ? { hoy: today(), meses: resumenMensual(rs).map((m) => ({ ...m, nombre: mesN(m.mes) })), empresas: segDatos() } : null;
+  return rs.length ? { hoy: today(), meses: resumenMensual(rs).map((m) => ({ ...m, nombre: mesN(m.mes) })), empresas: segDatos(), ranking: rankingActividad(contratistas(), rs) } : null;
 }
 
 let unsubs = [];
