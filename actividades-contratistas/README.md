@@ -47,7 +47,8 @@ y abre http://localhost:8080/login.html.
 ## Estructura
 
 - `public/login.html`: inicio de sesión (Firebase Auth).
-- `public/index.html`: la app (panel, actividades, contratistas, reporte semanal).
+- `public/index.html`: la app. Menú superior: Inicio (saludo y agenda), Actividades,
+  Contratistas, Hallazgos, Documentos, Reportes y Prioridades.
 - `public/js/firebase-init.js`: conexión a Firebase y funciones de guardado
   (`fbSave`/`fbGet`/`fbGetAll`/`fbDelete`).
 - `public/js/app.js`: lógica de actividades, contratistas, estadísticas y reporte.

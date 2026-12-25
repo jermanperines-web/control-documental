@@ -415,8 +415,6 @@ $("mxGrid").addEventListener("drop", (e) => {
 
 document.addEventListener("tab:matriz", () => {
   renderAll();
-  // La pestaña queda bajo el panel verde: bajar hasta la matriz para que se vea.
-  requestAnimationFrame(() => $("vM").scrollIntoView({ behavior: "smooth", block: "start" }));
 });
 
 // Importar el .json que descarga "💾 Exportar" del prototipo (matriz-eisenhower.html).

@@ -75,24 +75,61 @@ function flash(msg) {
 function isOpen(a) { return a.estado !== "Completada"; }
 function isLate(a) { return isOpen(a) && a.fecha && a.fecha < today(); }
 
+// Pantalla de inicio: saludo con el resumen y la agenda (atrasadas, hoy, próximos 7 días).
+const ICONO = {
+  rev: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6",
+  gen: "M4 20l1-5L16 4l4 4L9 19zM14 6l4 4",
+  reu: "M4 20v-2a5 5 0 0 1 10 0v2M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6M17 20v-2a5 5 0 0 0-2-4M15 4a3 3 0 0 1 0 6",
+  cap: "M2 9l10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0v-5",
+  rep_tazki: "M4 20V10M10 20V4M16 20v-7M21 20H3",
+};
+ICONO.reu_sem = ICONO.reu;
+const ICONO_OTRO = "M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1";
+const AG_MAX = 5;
+const actividades = (n) => `${n} actividad${n === 1 ? "" : "es"}`;
+function agItem(a) {
+  const tag = isAdmin ? "button" : "div";
+  return `<li><${tag} class="agi"${isAdmin ? ` type="button" data-ed="${esc(a._id)}"` : ""} style="--c:${TIPO_COLOR[a.tipo] || "var(--v1)"}"><i><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="${ICONO[a.tipo] || ICONO_OTRO}"/></svg></i><span><b>${esc(a.descripcion)}</b><small>${esc(C[a.contratista_id]?.nombre || "Sin contratista")} · ${esc(a.estado)}</small></span><em>${esc(fmt(a.fecha))}</em></${tag}></li>`;
+}
+function agBloque(titulo, list, filtro, vacio, late) {
+  const mas = list.length > AG_MAX ? `<button type="button" data-lista="${filtro}">Ver las ${list.length}</button>` : "";
+  return `<div class="agh${late ? " atras" : ""}"><h3>${titulo} <small>${list.length}</small></h3>${mas}</div>`
+    + (list.length ? `<ul class="ags${late ? " atras" : ""}">${list.slice(0, AG_MAX).map(agItem).join("")}</ul>` : `<p class="agv">${vacio}</p>`);
+}
 function renderPanel() {
   const all = Object.values(A), t = today(), w = addDays(t, 7), mes = t.slice(0, 7);
-  const late = all.filter(isLate), open = all.filter(isOpen);
-  $("kLate").textContent = late.length;
-  $("kLateTxt").textContent = late.length === 1 ? "actividad vencida" : "actividades vencidas";
-  $("kOpen").textContent = open.length;
-  $("kWeek").textContent = open.filter((a) => a.fecha >= t && a.fecha <= w).length;
-  $("kDone").textContent = all.filter((a) => a.estado === "Completada" && (a.fecha_fin || a.fecha || "").startsWith(mes)).length;
+  const open = all.filter(isOpen).sort((a, b) => (a.fecha || "").localeCompare(b.fecha || ""));
+  const late = open.filter(isLate), hoy = open.filter((a) => a.fecha === t), prox = open.filter((a) => a.fecha > t && a.fecha <= w);
+  const done = all.filter((a) => a.estado === "Completada" && (a.fecha_fin || a.fecha || "").startsWith(mes)).length;
+  const h = new Date().getHours();
+  $("hola").textContent = h < 6 || h >= 20 ? "¡Buenas noches!" : h < 12 ? "¡Buenos días!" : "¡Buenas tardes!";
+  const partes = [];
+  if (late.length) partes.push(`${late.length} atrasada${late.length === 1 ? "" : "s"}`);
+  if (hoy.length) partes.push(`${hoy.length} para hoy`);
+  if (prox.length) partes.push(`${prox.length} para los próximos 7 días`);
+  const lista = partes.length > 1 ? partes.slice(0, -1).join(", ") + " y " + partes.at(-1) : partes[0];
+  $("resumen").textContent = !all.length ? "Aún no hay actividades registradas."
+    : (open.length ? `Hay ${actividades(open.length)} abierta${open.length === 1 ? "" : "s"}${lista ? `: ${lista}` : ""}.` : "No queda ninguna actividad abierta.")
+      + (done ? ` Este mes se ${done === 1 ? "completó" : "completaron"} ${done}.` : "");
+  $("agLate").innerHTML = agBloque("Atrasadas", late, "vencidas", "Nada atrasado. ¡Buen trabajo!", late.length > 0);
+  $("agHoy").innerHTML = agBloque("Hoy", hoy, "hoy", "No hay actividades para hoy.");
+  $("agProx").innerHTML = agBloque("Próximos 7 días", prox, "prox", "No hay actividades en los próximos 7 días.");
   const max = Math.max(1, ...TIPOS.map(([k]) => all.filter((a) => a.tipo === k).length));
   $("bars").innerHTML =
     TIPOS.map(([k, n]) => {
       const x = all.filter((a) => a.tipo === k), d = x.filter((a) => !isOpen(a)).length, o = x.length - d;
       return `<div class="r" title="${d} completadas, ${o} abiertas"><span>${esc(n)}</span><span class="t"><i style="width:${(d / max) * 100}%"></i><i style="width:${(o / max) * 100}%"></i></span><span class="v">${d}/${x.length}</span></div>`;
-    }).join("") + `<div style="font-size:13px;opacity:.85;margin-top:8px">Barra sólida: completadas · tenue: abiertas</div>`;
-  const nx = open.filter((a) => a.fecha).sort((a, b) => a.fecha.localeCompare(b.fecha)).slice(0, 6);
-  $("next").innerHTML = nx.length
-    ? nx.map((a) => `<li><span class="d">${esc(fmt(a.fecha))}</span><span>${esc(a.descripcion)}<small>${esc(tipoN(a.tipo))} · ${esc(C[a.contratista_id]?.nombre || "Sin contratista")}${isLate(a) ? " · vencida" : ""}</small></span></li>`).join("")
-    : `<li class="empty">No hay actividades abiertas con fecha.</li>`;
+    }).join("") + `<p class="note" style="margin:10px 0 0">Barra sólida: completadas · tenue: abiertas</p>`;
+}
+// "Ver las N" abre Actividades con el filtro que corresponde al bloque.
+function verLista(f) {
+  const t = today();
+  ["fQ", "fT", "fC"].forEach((i) => ($(i).value = ""));
+  $("fE").value = f === "vencidas" ? "vencidas" : "abiertas";
+  $("fDesde").value = f === "vencidas" ? "" : f === "hoy" ? t : addDays(t, 1);
+  $("fHasta").value = f === "vencidas" ? "" : f === "hoy" ? t : addDays(t, 7);
+  document.querySelector("#vA .fechas").open = f !== "vencidas";
+  tab("a"); renderA();
 }
 
 function fillSelects() {
@@ -131,7 +168,7 @@ function renderA() {
     .map(
       (a) => `<tr>
   <td class="date">${esc(fmt(a.fecha))}${isLate(a) ? '<span class="late">Vencida</span>' : ""}</td>
-  <td><span class="tipo">${esc(tipoN(a.tipo))}</span></td>
+  <td><span class="tipo" style="--c:${TIPO_COLOR[a.tipo] || "var(--v1)"}">${esc(tipoN(a.tipo))}</span></td>
   <td>${esc(C[a.contratista_id]?.nombre || "—")}</td>
   <td class="desc">${esc(a.descripcion)}${a.detalle ? `<small>${esc(tipoDet(a.tipo))}: ${esc(a.detalle)}</small>` : ""}${a.notas ? `<small>${esc(a.notas)}</small>` : ""}</td>
   <td>${isAdmin ? `<select class="est" data-e="${esc(a.estado)}" data-id="${a._id}" aria-label="Estado">${ESTADOS.map((e) => `<option${e === a.estado ? " selected" : ""}>${e}</option>`).join("")}</select>` : esc(a.estado)}</td>
@@ -465,7 +502,7 @@ function openP(c) {
         .map(
           (a) => `<tr>
   <td class="date">${esc(fmt(a.fecha))}${isLate(a) ? '<span class="late">Vencida</span>' : ""}</td>
-  <td><span class="tipo">${esc(tipoN(a.tipo))}</span></td>
+  <td><span class="tipo" style="--c:${TIPO_COLOR[a.tipo] || "var(--v1)"}">${esc(tipoN(a.tipo))}</span></td>
   <td class="desc">${esc(a.descripcion)}${a.detalle ? `<small>${esc(tipoDet(a.tipo))}: ${esc(a.detalle)}</small>` : ""}${a.notas ? `<small>${esc(a.notas)}</small>` : ""}</td>
   <td>${esc(a.estado)}</td></tr>`
         )
@@ -505,27 +542,36 @@ $("fmC").addEventListener("submit", async (e) => {
 });
 
 document.querySelectorAll("[data-close]").forEach((b) => (b.onclick = () => b.closest("dialog").close()));
-$("bNewA").onclick = () => openA();
+$("bNewA").onclick = $("bNewA2").onclick = () => openA();
 $("bNewC").onclick = () => openC();
 $("pNewA").onclick = () => { if (!isAdmin) return; $("dP").close(); openA(null, profileId); };
 $("pEdit").onclick = () => { if (!isAdmin) return; $("dP").close(); openC(C[profileId]); };
 $("pSeeAll").onclick = () => { $("dP").close(); tab("a"); $("fC").value = profileId; renderA(); };
 
+const marca = (id, on) => { if (on) $(id).setAttribute("aria-current", "page"); else $(id).removeAttribute("aria-current"); };
 function tab(v) {
-  const m = { a: ["tA", "vA"], c: ["tC", "vC"], h: ["tH", "vH"], e: ["tE", "vE"], r: ["tR", "vR"], dt: ["tDT", "vDT"], de: ["tDE", "vDE"], i: ["tI", "vI"], m: ["tM", "vM"] };
-  for (const k in m) { $(m[k][0]).setAttribute("aria-selected", k === v); $(m[k][1]).hidden = k !== v; }
-  try { history.replaceState(null, "", "#" + ({ a: "actividades", c: "contratistas", h: "hallazgos", e: "estadisticas", r: "reporte", dt: "doc-trabajadores", de: "doc-empresa", i: "indicadores", m: "matriz" }[v])); } catch (e) {}
+  const m = { o: ["tO", "vO"], a: ["tA", "vA"], c: ["tC", "vC"], h: ["tH", "vH"], e: ["tE", "vE"], r: ["tR", "vR"], dt: ["tDT", "vDT"], de: ["tDE", "vDE"], i: ["tI", "vI"], m: ["tM", "vM"] };
+  for (const k in m) { marca(m[k][0], k === v); $(m[k][1]).hidden = k !== v; }
+  const enDoc = ["dt", "de", "i"].includes(v), enRep = ["r", "e"].includes(v);
+  marca("gD", enDoc); marca("gR", enRep);
+  $("sD").hidden = !enDoc; $("sR").hidden = !enRep;
+  const act = document.querySelector(".menu [aria-current]"), menu = act.parentElement;
+  menu.scrollLeft = act.offsetLeft - menu.offsetLeft - 16;
+  try { history.replaceState(null, "", "#" + ({ o: "inicio", a: "actividades", c: "contratistas", h: "hallazgos", e: "estadisticas", r: "reporte", dt: "doc-trabajadores", de: "doc-empresa", i: "indicadores", m: "matriz" }[v])); } catch (e) {}
   if (v === "r") renderR();
   if (v === "e") renderStats();
   if (v === "i") document.dispatchEvent(new CustomEvent("tab:indicadores"));
   if (v === "dt" || v === "de") document.dispatchEvent(new CustomEvent("tab:doc-shown", { detail: v }));
   if (v === "m") document.dispatchEvent(new CustomEvent("tab:matriz"));
 }
+$("tO").onclick = () => tab("o"); $("gD").onclick = () => tab("dt"); $("gR").onclick = () => tab("r");
 $("tA").onclick = () => tab("a"); $("tC").onclick = () => tab("c"); $("tH").onclick = () => tab("h"); $("tE").onclick = () => tab("e"); $("tR").onclick = () => tab("r");
 $("tDT").onclick = () => tab("dt"); $("tDE").onclick = () => tab("de"); $("tI").onclick = () => tab("i"); $("tM").onclick = () => tab("m");
 
 document.body.addEventListener("click", async (e) => {
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
+  if (d.ir) { tab(d.ir); window.scrollTo(0, 0); return; }
+  if (d.lista) { verLista(d.lista); window.scrollTo(0, 0); return; }
   if (d.ed) return openA(A[d.ed]);
   if (d.rm) {
     if (!isAdmin) return;
@@ -591,6 +637,7 @@ $("rCopy").onclick = async () => {
   catch (e) { flash("No se pudo copiar. Selecciona el texto del reporte y cópialo a mano."); }
 };
 
+document.addEventListener("click", (e) => { if (!e.target.closest("#cuenta")) $("cuenta").open = false; });
 $("logout").onclick = async () => { await signOut(auth); location.href = "/login.html"; };
 
 if (location.hash === "#contratistas") tab("c");
@@ -601,6 +648,7 @@ else if (location.hash === "#doc-empresa") tab("de");
 else if (location.hash === "#indicadores") tab("i");
 else if (location.hash === "#matriz") tab("m");
 else if (location.hash === "#hallazgos") tab("h");
+else if (location.hash === "#actividades") tab("a");
 
 onAuthStateChanged(auth, async (user) => {
   if (!user) { location.href = "/login.html"; return; }
@@ -614,7 +662,7 @@ onAuthStateChanged(auth, async (user) => {
   if (unsubT) unsubT();
   if (unsubDG) unsubDG();
   let gotC = false, gotA = false;
-  const ready = () => { if (gotC && gotA) $("sync").textContent = "☁️ Guardado en la nube"; };
+  const ready = () => { if (gotC && gotA) $("sync").textContent = "Guardado en la nube"; };
   unsubC = onSnapshot(
     collection(db, COL_C),
     (snap) => { C = {}; snap.docs.forEach((d) => (C[d.id] = d.data())); gotC = true; renderAll(); ready(); },
