@@ -30,7 +30,8 @@ const citas = () =>
 const ds44 = (extra = "") =>
   p("ds44", "ley", "Cita el DS 44", "No cita el DS 44 vigente", `Debe mencionar el DS 44 en su marco legal, objetivo o encabezado. ${extra}`.trim());
 const fechaVigente = (criterio) => p("vigencia", "ley", "Fecha vigente", "La fecha no está vigente", criterio);
-const DOCE_MESES = "Compara la fecha del documento con la fecha de hoy. Si no tiene fecha, no_cumple. Si tiene más de 12 meses, por_confirmar, salvo que el propio documento indique una próxima actualización ya vencida: entonces no_cumple.";
+// Jerman, 26 dic: la vigencia se cuenta desde la fecha de cada documento, no por año calendario.
+const UN_ANIO = "Calcula la fecha de vencimiento: 12 meses desde la elaboración, revisión o actualización más reciente que muestre el documento (mira también el control de cambios). Si el documento indica una próxima actualización anterior a eso, vence en esa fecha. No cuentes por año calendario: uno de julio de 2026 vence en julio de 2027. Si la fecha de vencimiento ya pasó respecto de hoy, no_cumple; si no, cumple. Usa por_confirmar solo si no se puede calcular (sin fecha, ilegible o con fechas que se contradicen). En el detalle escribe la fecha usada y la de vencimiento.";
 
 export const REGLAS = {
   E04: {
@@ -91,7 +92,7 @@ export const REGLAS = {
       p("iper_residual", "ley", "IPER: riesgo residual", "La IPER no evalúa el riesgo residual", "Riesgo residual y su clasificación."),
       p("metodologia", "ley", "Metodología de la Guía Técnica del ISP", "No indica la metodología de la Guía Técnica del ISP", "Debe indicar que usa la Guía Técnica del ISP (versión 3, Resolución 668 de 2025) y la metodología GEMA. Si usa la guía sin decir la versión, por_confirmar."),
       ds44(),
-      p("revision_anual", "ley", "Revisada en los últimos 12 meses", "No consta revisión en los últimos 12 meses", "DS 44 art. 7: se revisa al menos cada año. Más de 12 meses desde la última elaboración o revisión es no_cumple. Sin fecha, no_cumple."),
+      p("revision_anual", "ley", "Revisada en los últimos 12 meses", "No consta revisión en los últimos 12 meses", `DS 44 art. 7: se revisa al menos cada año. ${UN_ANIO}`),
       seccionERA("ley"), firmaRL(), cambios(), citas(),
     ],
   },
@@ -102,7 +103,7 @@ export const REGLAS = {
       encabezado(), firmaRL(),
       p("firma_relator", "ley", "Firma del relator", "Falta la firma del relator", "Quien hizo la difusión debe haber firmado."),
       p("firmas_trabajadores", "ley", "Firma y datos de cada asistente", "Faltan firmas o datos de asistentes", "Cada trabajador asistente debe tener nombre, RUT y firma. En el detalle di cuántos faltan, o quiénes si son pocos."),
-      fechaVigente(DOCE_MESES),
+      fechaVigente(UN_ANIO),
       ds44("Además debe citar el artículo que corresponde (art. 7, matriz informada a los trabajadores; el art. 15 también es válido). Si nombra el DS 44 sin artículo, no_cumple."),
       citas(),
     ],
@@ -135,7 +136,7 @@ export const REGLAS = {
   E15: {
     codigo: "E15", nombre: "Listado de equipos y maquinarias",
     enfoque: "Inventario de vehículos, maquinaria, equipos y herramientas. Una categoría vacía porque la empresa no la usa no es falta.",
-    puntos: [encabezado(), fechaVigente(DOCE_MESES), firmasERA(), firmaRL(), cambios()],
+    puntos: [encabezado(), fechaVigente(UN_ANIO), firmasERA(), firmaRL(), cambios()],
   },
   E16: {
     codigo: "E16", nombre: "Programa anual de capacitación",

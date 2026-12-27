@@ -34,6 +34,9 @@ test("lo que Jerman pidió expresamente", () => {
   assert.ok(!ids("E04").includes("citas"), "la nómina no revisa citas legales");
   assert.ok(!ids("T05").includes("cambios"), "control de cambios opcional en la entrega del RIOHS");
   assert.ok(!ids("E05").includes("encabezado"), "el RIOHS no exige código ni versión");
+  for (const [t, id] of [["E09", "revision_anual"], ["E10", "vigencia"], ["E15", "vigencia"]]) {
+    assert.match(REGLAS[t].puntos.find((x) => x.id === id).criterio, /12 meses desde.*No cuentes por año calendario/, `${t}: vence al año de su fecha`);
+  }
 });
 
 test("Word: encabezado, tablas, imágenes, entidades y texto borrado", async () => {
