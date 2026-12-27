@@ -354,3 +354,22 @@ label.recheck{display:flex;align-items:center;gap:10px;font-weight:600;margin:6p
 .retbl th.n{text-align:right}@media(min-width:601px){#reSeg th,#reSeg td{padding-inline:7px;font-size:14px}#reSeg th{font-size:12.5px}}
 #reDay h3{text-transform:none}#reDay h3::first-letter{text-transform:uppercase}
 @media(min-width:1081px) and (max-width:1420px){.top .wrap{gap:10px}.menu{gap:0}.menu button{padding:0 11px}.top .marca{font-size:17px}}
+
+/* Auditar documento */
+.auacts{display:flex;flex-wrap:wrap;gap:10px}
+.aubox>[hidden]{display:none !important}
+.aubox{padding:22px;display:grid;gap:14px}.auform{padding:0 !important}
+.auhead{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}.auhead h3{font-size:20px}
+.auest{font-weight:900;border-radius:999px;padding:3px 12px;font-size:14px;background:var(--mist)}
+.au-no{color:var(--red) !important}.au-pc{color:var(--amb) !important}.au-si{color:var(--gd) !important}
+.auaviso{margin:10px 0 0;padding:10px 14px;border-radius:14px;background:color-mix(in srgb,var(--v4) 18%,var(--card));font-size:15px}
+#auRes h4{margin:16px 0 0;font-size:16px;font-weight:900}#auRes summary{cursor:pointer;font-weight:800;padding:10px 0}
+.aupts{list-style:none;margin:6px 0 12px;padding:0}
+.aupts li{border-top:1px solid var(--line);padding:10px 0;display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:4px 10px;align-items:start}
+.aupts label{display:block;font-size:16px;font-weight:500}.aupts input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--fill)}
+.aupts small{display:block;color:var(--mute);font-size:14px}.aupg{font-size:14px;color:var(--mute);max-width:12em;text-align:end}
+.auload{display:flex;gap:14px;align-items:center;margin:14px 0}
+.auload i{flex:none;width:26px;height:26px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--pri);animation:augira 1s linear infinite}
+@keyframes augira{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.auload i{animation:none}}
+@media(max-width:600px){.aupts li{grid-template-columns:26px minmax(0,1fr)}.aupg{grid-column:2;text-align:start}}

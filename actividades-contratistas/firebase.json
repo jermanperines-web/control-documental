@@ -9,6 +9,10 @@
       }
     ]
   },
+  "functions": {
+    "source": "functions",
+    "ignore": ["node_modules", ".git", "test", "*.log", ".env*", ".secret.local"]
+  },
   "firestore": {
     "rules": "firestore.rules"
   }

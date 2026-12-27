@@ -5,7 +5,7 @@ empresas contratistas: revisión y generación de documentos, reuniones de segui
 capacitaciones sobre la plataforma Tazki. Incluye panel resumen, ficha de contratistas y
 un reporte semanal de gestión para presentar.
 
-Es 100% páginas estáticas (sin servidor propio): usa su propio proyecto Firebase
+Son páginas estáticas, más una sola función en la nube para "Auditar documento" (ver abajo). Usa su propio proyecto Firebase
 (`actividades-contratistas`), separado del Sistema de Control Documental, para el login
 (Firebase Authentication, correo y contraseña) y para guardar los datos (Firestore).
 
@@ -58,8 +58,37 @@ y abre http://localhost:8080/login.html.
 - `public/js/reuniones.js`: sección "Reuniones" (programa, calendario, seguimiento por
   empresa y resumen). Las reglas están en `reuniones-engine.js` (incluye los feriados, que
   hay que ampliar cada año) y los datos en `reuniones-datos.js`.
+- `public/js/auditor.js`: "Auditar documento" en Hallazgos (subir, revisar y aprobar).
+- `functions/`: el agente que audita con IA. Las reglas de cada documento están en
+  `functions/reglas.js`.
 - `firestore.rules`: reglas de seguridad completas (publicar con
   `firebase deploy --only firestore:rules`).
+
+## Agente que audita documentos
+
+En Hallazgos, el administrador sube un PDF, Word o Excel. La función `auditarDocumento` lo
+revisa con la API de Claude contra una lista cerrada de puntos según el tipo de documento
+(`functions/reglas.js`) y devuelve cada punto con su cita y página. Nada se registra hasta que
+el administrador lo aprueba. Ni la app ni la función guardan el archivo.
+
+Requiere, una sola vez:
+
+1. Plan Blaze en el proyecto de Firebase.
+2. Una clave de la API de Claude. Se guarda en Secret Manager, nunca en el repositorio:
+   ```bash
+   firebase functions:secrets:set ANTHROPIC_API_KEY --project actividades-contratistas
+   ```
+
+Publicar y probar:
+
+```bash
+cd functions && npm ci && npm test && cd ..
+firebase deploy --only functions,hosting --project actividades-contratistas
+```
+
+Las pruebas no llaman a la IA ni gastan saldo. Para cambiar una regla, edita
+`functions/reglas.js` y publica con `--only functions`. Si agregas un tipo de documento,
+súmalo también a `AUDITABLES` en `public/js/auditor.js`.
 
 ## Seguridad
 
