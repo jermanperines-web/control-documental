@@ -108,7 +108,7 @@
   </section>
 
   <section id="vH" hidden>
-    <div class="shead"><h2>Hallazgos</h2><button type="button" class="pri admin-only" id="bNewH">+ Nuevo hallazgo</button></div>
+    <div class="shead"><h2>Hallazgos</h2><span class="auacts admin-only"><button type="button" id="bAu">Auditar documento</button><button type="button" class="pri" id="bNewH">+ Nuevo hallazgo</button></span></div>
     <p class="sub" style="margin:0 0 10px">Hallazgos documentales que registras tú en las revisiones. Se suman a la Matriz de auditoría documental en Estadísticas, junto a los automáticos (vencidos, rechazados y faltantes).</p>
     <div class="filters">
       <select id="hzFC" aria-label="Contratista"><option value="">Todos los contratistas</option></select>
@@ -364,10 +364,23 @@
   </div>
   <p class="sub" id="hCrit" aria-live="polite" style="margin:0" hidden></p>
   <div class="two"><label>Fecha<input id="hF" type="date" required></label><label>Cantidad (veces que se encontró)<input id="hQ" type="number" min="1" step="1" value="1" required></label></div>
-  <label>Observación<textarea id="hO" rows="3" maxlength="1000" placeholder="Ej.: 4 registros de IRL sin firma del trabajador"></textarea></label>
+  <label>Observación<textarea id="hO" rows="3" maxlength="5000" placeholder="Ej.: 4 registros de IRL sin firma del trabajador"></textarea></label>
   <p class="err" id="hErr" role="alert"></p>
   <div class="row"><button type="button" data-close>Cancelar</button><button class="pri" type="submit">Guardar</button></div>
 </form></dialog>
+
+<dialog id="dAu" aria-labelledby="auT" style="width:min(860px,94vw)"><div class="aubox">
+  <div class="shead" style="margin:0"><h2 id="auT">Auditar documento</h2><button type="button" data-close>Cerrar</button></div>
+  <form id="fmAu" class="auform">
+    <p class="sub" style="margin:0">Sube un documento: el agente lo revisa solo con tus reglas y tú decides si queda como hallazgo. El archivo no se guarda en la app.</p>
+    <div class="two"><label>Contratista<select id="auC" required></select></label><label>Tipo de documento<select id="auD" required></select></label></div>
+    <label>Archivo (PDF, Word o Excel, hasta 20 MB)<input id="auF" type="file" accept=".pdf,.docx,.docm,.xlsx,.xlsm" required></label>
+    <p class="err" id="auErr" role="alert"></p>
+    <div class="row"><button class="pri" type="submit" id="auOk">Auditar</button></div>
+  </form>
+  <div id="auWait" role="status" hidden></div>
+  <div id="auRes" hidden></div>
+</div></dialog>
 
 <dialog id="dCI">
   <div style="padding:22px">
@@ -506,6 +519,7 @@
 <script type="module" src="/js/cumplimiento.js"></script>
 <script type="module" src="/js/matriz.js"></script>
 <script type="module" src="/js/hallazgos.js"></script>
+<script type="module" src="/js/auditor.js"></script>
 <script type="module" src="/js/reuniones.js"></script>
 </body>
 </html>
